@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { LimiteErrores } from "../../src/componentes/LimiteErrores.jsx";
 import { FilaDato } from "../../src/componentes/Comunes.jsx";
+import { DetalleDiaCuerpo } from "../../src/componentes/DetalleDiaCuerpo.jsx";
+import { buildHistory } from "../../src/utilidades.js";
 import { SeccionR } from "../../src/pantallas/ReportesExtra.jsx";
 
 /* Pantallas de Análisis y reportes: secciones plegables, ancho de las filas y red de seguridad por pestaña. */
@@ -45,6 +47,27 @@ sano = true;
 await click([...document.querySelectorAll("button")].find((b) => b.textContent === "Intentar de nuevo"));
 console.error = silenciar;
 ok(txt().includes("Costos recuperado"), "Pestaña rota: «Intentar de nuevo» la recupera cuando el problema ya no está");
+
+/* Detalle del día compartido (Análisis y Caja → Historial): métodos, cuentas, filtro de descuentos y productos */
+{
+  const t0 = new Date(2026, 10, 20, 15, 0).getTime();
+  const cuentasP = [
+    { id: "c1", estado: "pagada", mesa: 1, mesero: "Ana", pagadaTs: t0, total: 20000, subtotal: 20000, pagos: [{ id: "p1", metodoPago: "efectivo", monto: 20000, ts: t0 }] },
+    { id: "c2", estado: "pagada", mesa: 2, mesero: "Luis", pagadaTs: t0 + 60000, total: 9000, subtotal: 10000, descuento: { pct: 10, monto: 1000 }, pagos: [{ id: "p2", metodoPago: "efectivo", monto: 9000, ts: t0 + 60000 }] },
+  ];
+  const { days } = buildHistory(cuentasP, []);
+  const d = Object.values(days)[0];
+  ok(!!d, "Detalle del día: buildHistory arma el día de prueba");
+  if (d) {
+    await pintar(<DetalleDiaCuerpo d={d} cuentas={cuentasP} orders={[]} mesas={[]} usuarioActual={{ roles: ["admin"] }} />);
+    ok(txt().includes("CUENTAS COBRADAS ESE DÍA · 2") && txt().includes("PRODUCTOS VENDIDOS · 0"), "Detalle del día: muestra las cuentas y los productos");
+    ok(document.querySelectorAll("button[aria-expanded]")[0].getAttribute("aria-expanded") === "true", "Detalle del día: «Cuentas cobradas» entra abierto");
+    await click([...document.querySelectorAll("button")].find((b) => b.textContent.includes("Solo con descuento")));
+    ok(txt().includes("1 CON DESCUENTO"), "Detalle del día: el filtro deja solo la cuenta con descuento");
+    await pintar(<DetalleDiaCuerpo key="inicial" d={d} cuentas={cuentasP} orders={[]} mesas={[]} usuarioActual={null} soloDescuentoInicial />);
+    ok(txt().includes("1 CON DESCUENTO"), "Detalle del día: puede entrar con el filtro de descuentos ya puesto");
+  }
+}
 
 console.log(fallas ? `\n✘ ${fallas} fallas` : "\nTodo bien en el humo de Análisis");
 process.exit(fallas ? 1 : 0);

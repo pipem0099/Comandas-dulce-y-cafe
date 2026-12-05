@@ -49,6 +49,8 @@ ok(c.pagos.length === 1 && c.pagos[0].monto === 43333 && c.pagos[0].propinaMonto
 ok(c.propinaModo === "equitativa" && c.propinaPagadores === 3, "el modo y el N quedaron guardados con el primer pago");
 await pintar("c1");
 ok(txt().includes("El reparto queda fijo") && txt().includes("Incluye $3.333 de propina"), "después del primer pago el reparto queda bloqueado y el pago muestra la propina");
+{ const g = document.querySelector(".cu-monto-grande"); const f = document.querySelector(".cu-fila8"); ok((!g || getComputedStyle(g).fontSize === "22px") && (!f || (getComputedStyle(f).display === "flex" && getComputedStyle(f).columnGap === "8px")), "Cuenta: el saldo grande y las filas de botones conservan su estilo (clases, no estilo en línea)"); }
+ok(txt().includes("Ronda 1") && txt().includes("PAGOS REGISTRADOS"), "Cuenta: se ven las rondas y los pagos registrados (componentes separados)");
 await pagarPersona("Plato B");
 ok(store.cuentas.c1.pagos[1].propinaMonto === 3333, "persona 2 paga $3.333 de propina");
 await pintar("c1");
@@ -66,6 +68,18 @@ await act(async () => setVal([...document.body.querySelectorAll("input")].find((
 ok(btn("Confirmar y liberar mesa").disabled === false, "con un nombre ya se puede confirmar");
 await click(btn("Confirmar y liberar mesa")); await esperar(300);
 ok(store.cuentas.c2.estado === "pendiente" && store.cuentas.c2.liberada === true && store.deudas["d-c2"] && store.deudas["d-c2"].saldo === 100000 && store.deudas["d-c2"].cliente.nombre === "Marta Ruiz", "la cuenta pasa a pendiente (mesa libre) y se crea la deuda de $100.000");
+
+/* ---- Descuento: la línea del cobro es corta y «Quitar» vive dentro de «Propina y descuento» ---- */
+const admin = { uid: "u9", nombre: "Ana", roles: ["admin"] };
+store.cuentas.c3 = { id: "c3", mesa: "6", ts: 1, estado: "abierta", personas: 2, pagos: [], descuento: { pct: 10, monto: 10000, motivo: "cortesía de la casa", aplicadoPor: "Felipe" } };
+const orders3 = [...orders, ...mkOrders("c3")];
+await act(async () => { root.render(<MesaCuentaCard key="c3" cuenta={store.cuentas.c3} orders={orders3} saveCuenta={async () => {}} saveOrdersMap={async () => {}} turnoAbierto usuarioActual={admin} mesas={mesas} expanded onToggle={() => {}} />); });
+ok(txt().includes("Descuento 10%") && txt().includes("−$10.000"), "Descuento: la línea del cobro dice «Descuento 10%» y el monto");
+ok(!txt().includes("cortesía de la casa") && !txt().includes("Felipe"), "Descuento: el motivo y quién lo aplicó ya no se muestran al cobrar (quedan para los reportes)");
+ok(![...document.body.querySelectorAll("button")].some((b) => b.textContent.trim() === "Quitar"), "Descuento: no hay botón «Quitar» suelto junto a la línea");
+await click(btn("Propina y descuento"));
+await esperar(350);
+ok([...document.body.querySelectorAll("button")].some((b) => b.textContent.trim() === "Quitar"), "Descuento: «Quitar» está dentro de «Propina y descuento»");
 
 console.log(fallas ? `\n✘ ${fallas} fallas` : "\nTodo bien en el humo de CuentaMesa");
 process.exit(fallas ? 1 : 0);
