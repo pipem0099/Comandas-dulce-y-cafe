@@ -154,12 +154,12 @@ export function FilaTabs({ children, className, style }) {
  *  izquierda: nombre (peso 500) y, debajo, un detalle atenuado (12 px, opacidad .5)
  *  derecha:   el valor (dinero, cantidad o porcentaje) alineado al borde derecho, en una sola línea y con cifras tabulares.
  */
-export function FilaDato({ nombre, detalle, valor, valorColor, onClick, ultima }) {
+export function FilaDato({ nombre, detalle, valor, valorColor, onClick, ultima, varias = false }) {
   const Tag = onClick ? "button" : "div";
   return (
     <Tag onClick={onClick} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, width: "100%", maxWidth: 640, padding: "12px 0", background: "transparent", border: "none", borderBottom: ultima ? "none" : "1px solid var(--c-ede7d8-o)", textAlign: "left", cursor: onClick ? "pointer" : "default", color: "var(--c-242019-t)" }}>
       <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
-        <span style={{ fontSize: 14.5, fontWeight: 500, color: "var(--c-242019-t)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nombre}</span>
+        <span style={{ fontSize: 14.5, fontWeight: 500, color: "var(--c-242019-t)", ...(varias ? { lineHeight: 1.3, overflowWrap: "anywhere" } : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }) }}>{nombre}</span>
         {detalle ? <span style={{ fontSize: 12, color: "var(--c-242019-t)", opacity: "var(--detalle-op)" }}>{detalle}</span> : null}
       </span>
       <span style={{ flexShrink: 0, marginLeft: "auto", textAlign: "right", whiteSpace: "nowrap", fontSize: 14.5, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: valorColor || "var(--c-242019-t)" }}>{valor}</span>
