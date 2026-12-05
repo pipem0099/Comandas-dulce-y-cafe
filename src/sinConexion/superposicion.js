@@ -5,8 +5,12 @@
 const partes = (ruta) => String(ruta).split("/").filter(Boolean);
 
 /** `coleccion` = "orders", "cuentas"...; `registros` = lista tal como llegó del servidor (o de la copia local). Devuelve la lista con los pendientes aplicados. */
+/* La llave de un registro: casi todos traen `id`, pero los perfiles del equipo se identifican por `uid`. Sin esto, todos los perfiles
+   caían en la misma llave («undefined») y la lista quedaba con una sola persona: quien se agregaba después «desaparecía». */
+export const llaveDe = (r) => String(r.id !== undefined && r.id !== null ? r.id : r.uid);
+
 export function aplicarPendientes(ops, coleccion, registros) {
-  const mapa = new Map((registros || []).filter(Boolean).map((r) => [String(r.id), r]));
+  const mapa = new Map((registros || []).filter(Boolean).map((r) => [llaveDe(r), r]));
   for (const op of ops) {
     if (op.tipo === "pedidoStock") {
       if (coleccion === "orders" && op.pedido) mapa.set(String(op.pedido.id), op.pedido);
