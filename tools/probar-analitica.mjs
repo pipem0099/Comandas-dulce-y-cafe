@@ -161,5 +161,52 @@ console.log("\n── Alertas contra el histórico ──");
   ok(casi(mediana([5, 1, 3]), 3) && casi(mediana([1, 2, 3, 4]), 2.5), "mediana");
 }
 
+// Detalle de una categoría o un producto (Análisis → Reportes: se abre en una hoja, sin salir de la pantalla)
+{
+  const { detalleVenta } = await import("../src/analiticaReportes.js");
+  const pag = [{ id: "d1", estado: "pagada" }, { id: "d2", estado: "pagada" }];
+  const ords = [
+    { id: "p1", cuentaId: "d1", estado: "entregado", items: [{ name: "Limonada", qty: 2, price: 8000 }, { name: "Jugo", qty: 1, price: 6000 }, { name: "Torta", qty: 1, price: 10000 }] },
+    { id: "p2", cuentaId: "d2", estado: "entregado", items: [{ name: "Limonada", qty: 1, price: 8000 }, { name: "Torta", qty: 2, price: 10000 }] },
+    { id: "p3", cuentaId: "d2", estado: "cancelado", items: [{ name: "Limonada", qty: 9, price: 8000 }] },
+  ];
+  const menu = [{ name: "Limonada", cat: "Bebidas" }, { name: "Jugo", cat: "Bebidas" }, { name: "Torta", cat: "Postres" }];
+  const b = detalleVenta(pag, ords, menu, { cat: "Bebidas" });
+  ok(b.qty === 4 && b.total === 30000 && b.cuentas === 2, "categoría: suma lo vendido (los pedidos cancelados no cuentan) y en cuántas cuentas aparece");
+  ok(casi(b.pct, (30000 / 60000) * 100) && b.productos.length === 2 && b.productos[0].name === "Limonada", "categoría: parte de las ventas y productos ordenados por lo vendido");
+  const p = detalleVenta(pag, ords, menu, { nombre: "Torta" });
+  ok(p.qty === 3 && p.total === 30000 && p.cuentas === 2 && p.productos.length === 1, "producto: cantidad, total y cuentas");
+  const v = detalleVenta(pag, ords, menu, { cat: "Sin categoría" });
+  ok(v.qty === 0 && v.total === 0 && v.pct === 0 && v.productos.length === 0, "sin coincidencias: todo en cero, sin errores");
+  ok(detalleVenta([], [], [], { cat: "X" }).total === 0, "sin ventas: no falla");
+}
+
+/* Cálculos del reporte que antes vivían dentro de la pantalla */
+{
+  const { limitesDeRango, ventasPorProducto, productosTop, ventasPorMesero, ventasPorHora, totalesDelRango } = await import("../src/analiticaReportes.js");
+  const AH = new Date(2026, 10, 15, 12, 0).getTime();
+  ok(limitesDeRango("hoy", AH)[0] === new Date(2026, 10, 15).getTime() && limitesDeRango("hoy", AH)[1] === Infinity, "rango «hoy» empieza a las 00:00");
+  ok(limitesDeRango("mesActual", AH)[0] === new Date(2026, 10, 1).getTime(), "rango «este mes» empieza el día 1");
+  const mp = limitesDeRango("mesPasado", AH); ok(mp[0] === new Date(2026, 9, 1).getTime() && mp[1] === new Date(2026, 10, 1).getTime(), "rango «mes pasado» es el mes calendario anterior");
+  ok(Math.round((AH - limitesDeRango("semana", AH)[0]) / DIA) === 7, "rango «semana» son 7 días");
+  const pg = [
+    { id: "a", estado: "pagada", pagadaTs: new Date(2026, 10, 15, 9).getTime(), mesero: "Ana", propina: { monto: 500 }, descuento: { monto: 1000 } },
+    { id: "b", estado: "pagada", pagadaTs: new Date(2026, 10, 15, 9, 30).getTime(), mesero: "Ana" },
+    { id: "c", estado: "pagada", pagadaTs: new Date(2026, 10, 15, 14).getTime() },
+  ];
+  const od = [
+    { id: "o1", cuentaId: "a", estado: "listo", items: [{ name: "Café", qty: 2, price: 5000 }] },
+    { id: "o2", cuentaId: "b", estado: "listo", items: [{ name: "Café", qty: 1, price: 5000 }, { name: "Torta", qty: 1, price: 8000 }] },
+    { id: "o3", cuentaId: "c", estado: "cancelado", items: [{ name: "Torta", qty: 9, price: 8000 }] },
+  ];
+  const vp = ventasPorProducto(pg, od);
+  ok(vp.mapa["Café"].qty === 3 && vp.mapa["Café"].subtotal === 15000 && vp.mapa["Torta"].qty === 1 && vp.venta === 23000, "ventas por producto: suma y no cuenta pedidos cancelados");
+  ok(productosTop(vp.mapa, 1)[0][0] === "Café", "top de productos: el más pedido primero");
+  const vm = ventasPorMesero(pg, od); ok(vm[0][0] === "Ana" && vm[0][1].cuentas === 2 && vm[0][1].propinas === 500 && vm.some(([n]) => n === "Sin asignar"), "ventas por mesero: agrupa y usa «Sin asignar»");
+  const vh = ventasPorHora(pg, od); ok(Object.keys(vh).length === 2 && vh[9] !== undefined && vh[14] !== undefined, "ventas por hora: agrupa por hora del cobro");
+  const tt = totalesDelRango(pg, od); ok(tt.propinas === 500 && tt.descuentos === 1000 && tt.bruto === tt.total + 1000 - 500, "totales: el bruto es total + descuentos − propinas");
+  ok(totalesDelRango([], []).total === 0 && ventasPorMesero([], []).length === 0, "sin ventas: todo en cero");
+}
+
 console.log(`\n${total - fallas} de ${total} pruebas cumplen lo esperado.`);
 if (fallas > 0) { console.error(`✘ ${fallas} prueba(s) fallaron.`); process.exit(1); }

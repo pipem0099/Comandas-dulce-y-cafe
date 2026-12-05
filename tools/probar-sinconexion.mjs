@@ -94,6 +94,12 @@ v = aplicarPendientes([{ tipo: "registro", ruta: "cuentas/c1", base: cuenta(), n
 ok(v.length === 1 && v[0].estado === "pagada", "una cuenta cobrada sin internet se ve como cobrada");
 v = aplicarPendientes([{ tipo: "registro", ruta: "cuentas/c1", base: cuenta(), nuevo: cuenta({ estado: "pagada" }) }], "orders", servidor);
 ok(v.length === 2, "los cambios de otras colecciones no se mezclan");
+/* Perfiles del equipo: se identifican por `uid`, no por `id`. Antes todos caían en la misma llave y la lista quedaba con una sola persona. */
+const equipo = [{ uid: "u1", nombre: "Carlos" }, { uid: "u2", nombre: "Alison" }, { uid: "u3", nombre: "Pedro" }];
+v = aplicarPendientes([], "perfiles", equipo);
+ok(v.length === 3 && v.some((x) => x.nombre === "Alison"), "los perfiles (con uid, sin id) no se pisan entre sí: aparecen todos");
+v = aplicarPendientes([{ tipo: "mezclar", ruta: "perfiles/u2", parche: { activo: false } }], "perfiles", equipo);
+ok(v.length === 3 && v.find((x) => x.uid === "u2").activo === false, "un cambio pendiente a un perfil se aplica sin perder a los demás");
 v = aplicarPendientes([{ tipo: "pedidoStock", pedido: { id: "o9" }, deltas: { i1: -3 } }], "inventario", [{ id: "i1", stock: 10 }]);
 ok(v[0].stock === 7, "el descuento de inventario de un pedido pendiente se refleja (10 − 3 = 7)");
 v = aplicarPendientes([{ tipo: "pedidoStock", pedido: { id: "o9", estado: "pendiente" }, deltas: {} }], "orders", servidor);
