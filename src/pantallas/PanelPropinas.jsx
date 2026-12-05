@@ -8,6 +8,7 @@ import { clasificarPropinas, desglosePorTurno, dividirPropina, armarReparto } fr
 import { money, uid } from "../logica.js";
 import { dateTimeLabel, dayLabel } from "../utilidades.js";
 import { dayKey } from "../dinero.js";
+import { fechaCorta } from "../fechas.js";
 import { styles } from "../estilos.js";
 
 /* Reparto de propinas (solo administradores). Lo ya repartido queda con candado y NUNCA se vuelve a sumar;
@@ -217,16 +218,21 @@ export function PanelPropinas({ cuentasRango, cuentasTodas, turnos, equipo, usua
 
   return (
     <>
-      <div style={styles.catLabel}>PROPINAS · {etiqueta.toUpperCase()}</div>
+      <div style={styles.catLabel}>PROPINAS · {(propio ? `${fechaCorta(fDesde)} – ${fechaCorta(fHasta)}` : etiqueta).toUpperCase()}</div>
       <div style={{ ...styles.turnoBox, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <button type="button" aria-pressed={!propio} style={!propio ? pillOn : pill} onClick={() => setPropio(false)}>Período del reporte</button>
           <button type="button" aria-pressed={propio} style={propio ? pillOn : pill} onClick={() => setPropio(true)}>Fechas propias</button>
           {propio && (
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", width: "100%" }}>
-              <div style={{ flex: "1 1 150px", minWidth: 0 }}><CampoFecha value={fDesde} max={fHasta} onChange={(k) => k && setFDesde(k)} ariaLabel="Desde" titulo="Desde" marcas={marcasDias} leyenda={leyendaDias} vistaPrevia={vistaPrevia} /></div>
-              <span style={nota}>a</span>
-              <div style={{ flex: "1 1 150px", minWidth: 0 }}><CampoFecha value={fHasta} min={fDesde} onChange={(k) => k && setFHasta(k)} ariaLabel="Hasta" titulo="Hasta" marcas={marcasDias} leyenda={leyendaDias} vistaPrevia={vistaPrevia} /></div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, width: "100%" }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ ...nota, fontWeight: 700, marginBottom: 4, letterSpacing: ".04em" }}>DESDE</div>
+                <CampoFecha value={fDesde} max={fHasta} onChange={(k) => k && setFDesde(k)} ariaLabel="Desde" titulo="Desde" marcas={marcasDias} leyenda={leyendaDias} vistaPrevia={vistaPrevia} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ ...nota, fontWeight: 700, marginBottom: 4, letterSpacing: ".04em" }}>HASTA</div>
+                <CampoFecha value={fHasta} min={fDesde} onChange={(k) => k && setFHasta(k)} ariaLabel="Hasta" titulo="Hasta" marcas={marcasDias} leyenda={leyendaDias} vistaPrevia={vistaPrevia} />
+              </div>
             </div>
           )}
         </div>

@@ -1,23 +1,29 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Printer, Plus, Minus, Send, Check, Pencil, Ban, AlertTriangle, Users, ArrowRightLeft, Volume2, MessageSquarePlus, PencilLine, ShoppingBag, Bike, Phone, MapPin, Search, X, Trash2, Repeat, MoreHorizontal, RotateCcw, Utensils, Link2, CheckCircle2 } from "lucide-react";
+import { Printer, Plus, Minus, Send, Check, Pencil, Ban, AlertTriangle, Users, ArrowRightLeft, Volume2, VolumeX, MessageSquarePlus, PencilLine, Bike, Phone, MapPin, Search, X, Trash2, Repeat, MoreHorizontal, RotateCcw, Utensils, Link2, CheckCircle2 } from "lucide-react";
 import { avisar } from "../avisos.jsx";
 import { actualizarCuenta, registrarAuditoria } from "../firebase.js";
 import { parcharCuenta, avisarFalloGuardado } from "../cuentasOps.js";
 import { idCuentaNueva } from "../cobros.js";
 import { orderTotal } from "../dinero.js";
 import { vibrar } from "../theme.js";
-import { COLOR_NIVEL, getUmbrales, haceCuanto, nivelEspera, useAhora } from "../tiempos.js";
+import { getUmbrales, useAhora } from "../tiempos.js";
 import { estacionDeLinea, claveLinea, precioUnitario, modsTexto, itemNombre, tieneOpciones, estacionDe, consumoDeItems, difConsumo, negar, faltaStock, TIPO_META, esExterna, etiquetaExterna, uid, money } from "../logica.js";
 import { ModalOpciones, NuevoPedidoExterno } from "../extras.jsx";
-import { mostrarNotificacionSistema, playBeep } from "../avisos.js";
+import { mostrarNotificacionSistema, playBeep, leerSonido, leerAvisosMesero } from "../avisos.js";
 import { AvisoActivarNotificaciones, Chevron, Segmentado } from "../componentes/Comunes.jsx";
-import { Transicion, HojaAcciones, mantener } from "../movimiento.jsx";
+import { Transicion, HojaAcciones } from "../movimiento.jsx";
 import { STATE_META } from "../constantes.js";
 import { styles } from "../estilos.js";
 import { PlanoSalon } from "../pantallas/Mesas.jsx";
-import { reservaProxima, NOMBRES_EXTERNOS, conProgreso, cuentaCubre, cuentaDeMesa, cuentaOrders, cuentaSubtotal, dayKey, esPorLiberar, estadoVisualMesa, itemListos, itemServidos, mesaMatch, mesaNombre, porServir, timeLabel } from "../utilidades.js";
+import { NOMBRES_EXTERNOS, conProgreso, cuentaCubre, cuentaDeMesa, cuentaOrders, cuentaSubtotal, dayKey, esPorLiberar, itemListos, itemServidos, mesaMatch, mesaNombre, porServir, timeLabel } from "../utilidades.js";
 
 import { Hoja } from "../componentes/Hoja.jsx";
+import { ParaServirAhora } from "./mesero/ParaServirAhora.jsx";
+import { GrillaMesas } from "./mesero/GrillaMesas.jsx";
+import { ExternosLista } from "./mesero/ExternosLista.jsx";
+import { SelectorPisos } from "./mesero/SelectorPisos.jsx";
+import { HojaLiberarMesa } from "./mesero/HojaLiberarMesa.jsx";
+import { HojaAvisosMesero } from "./mesero/HojaAvisosMesero.jsx";
 import { DestinoPedido, DESTINO_INICIAL, destinoCompleto, resumenDestino } from "../componentes/DestinoPedido.jsx";
 import { getPisos, nombrePiso, pisoIdDeMesa, pisoDeMesaId, mesasDelPiso, planoDe, pisoPrepDeLinea, pisoEntregaDeLinea } from "../pisos.js";
 import { getEstaciones } from "../logica.js";
@@ -113,6 +119,11 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
   // no tiene que estar entrando a cada mesa a chequear si ya puede servir.
   const idsListosVistosRef = useRef(null);
   const [avisoListo, setAvisoListo] = useState(null);
+  const [sonidoAviso, setSonidoAviso] = useState(leerSonido);      // sonido de ESTE dispositivo (el mismo que usa Cocina)
+  const [avisosMesero, setAvisosMesero] = useState(leerAvisosMesero); // de qué mesas avisar
+  const [verAvisos, setVerAvisos] = useState(false);
+  const alcanceVistoRef = useRef(avisosMesero.alcance);
+  const todasLasMesas = avisosMesero.alcance === "todas";
   const timerAvisoListo = useRef(null);
   useEffect(() => () => clearTimeout(timerAvisoListo.current), []);
   useEffect(() => {
@@ -125,13 +136,15 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
       o.items.forEach((it, idx) => {
         // lo de otro mesero también suena si se preparó en OTRO piso y hay que entregarlo en el que estoy atendiendo
         const traspasoAqui = variosPisos && pisoEntregaDeLinea(it, config) === pisoVista && pisoPrepDeLinea(it, config) !== pisoVista;
-        if (!mia && !traspasoAqui) return;
+        if (!mia && !traspasoAqui && !todasLasMesas) return;
         const n = itemListos(o, it) - itemServidos(o, it);
         // una "marca" por cada unidad lista sin servir, para detectar cuando sale una nueva
         for (let k = 1; k <= n; k++) listosAhora.push({ id: `${o.id}#${idx}#${itemServidos(o, it) + k}`, mesa: o.mesa, nombre: itemNombre(it) });
       });
     });
     const idsActuales = new Set(listosAhora.map((o) => o.id));
+    // al cambiar «mis mesas» / «todas», lo que entra en el alcance ya estaba listo: no debe sonar como si fuera nuevo
+    if (alcanceVistoRef.current !== avisosMesero.alcance) { alcanceVistoRef.current = avisosMesero.alcance; idsListosVistosRef.current = null; }
     if (idsListosVistosRef.current === null) {
       idsListosVistosRef.current = idsActuales; // primera carga: no suena por lo que ya estaba listo antes
       return;
@@ -156,7 +169,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
       clearTimeout(timerAvisoListo.current);
       timerAvisoListo.current = setTimeout(() => setAvisoListo(null), 15000); // en un salón con ruido 7 s se pasaba de largo
     }
-  }, [orders, cuentas, meseroActual, mesas, pisoVista]);
+  }, [orders, cuentas, meseroActual, mesas, pisoVista, avisosMesero.alcance]);
 
   const [selectedMesa, setSelectedMesa] = useState(null);
   const [draft, setDraft] = useState({}); // { itemId: { qty, nota } }
@@ -552,14 +565,14 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
           const lista = menu.filter((m) => !q || m.name.toLowerCase().includes(q) || String(m.cat || "").toLowerCase().includes(q)).slice(0, 60);
           return (
             <Hoja onCerrar={() => setCambiando(null)} ancho={460} gap={10} label="Cambiar producto">
-              <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 700, color: "var(--c-242019-t)" }}>Cambiar por otro</div>
-              <div style={{ fontSize: 13, color: "var(--c-5c5648-t)" }}>Reemplaza <b>{itemNombre(actual)}</b> ({actual.qty - itemServidos(ord, actual)} pendiente{actual.qty - itemServidos(ord, actual) > 1 ? "s" : ""}). Cocina verá el cambio.</div>
-              <div style={{ position: "relative" }}>
-                <Search size={17} style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "var(--c-8a8272-t)", pointerEvents: "none" }} />
+              <div className="ms-hoja-titulo">Cambiar por otro</div>
+              <div className="ms-hoja-sub">Reemplaza <b>{itemNombre(actual)}</b> ({actual.qty - itemServidos(ord, actual)} pendiente{actual.qty - itemServidos(ord, actual) > 1 ? "s" : ""}). Cocina verá el cambio.</div>
+              <div className="ms-buscar">
+                <Search size={17} className="ms-buscar-icono" />
                 <input autoFocus data-enter="blur" style={{ ...styles.searchInput, width: "100%", boxSizing: "border-box", paddingLeft: 40 }} placeholder="Buscar el producto nuevo…" value={cambiando.q} onChange={(e) => setCambiando({ ...cambiando, q: e.target.value })} />
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: "46dvh", overflowY: "auto" }}>
-                {lista.length === 0 && <div style={{ fontSize: 13, color: "var(--c-8a8272-t)", padding: 10 }}>No encontré ese producto.</div>}
+              <div className="ms-lista-cambio">
+                {lista.length === 0 && <div className="ms-lista-vacia">No encontré ese producto.</div>}
                 {lista.map((m) => (
                   <button key={m.id} disabled={m.agotado} style={{ ...styles.lineaAccion, justifyContent: "space-between", width: "100%", opacity: m.agotado ? 0.45 : 1, minHeight: 44 }}
                     onClick={() => {
@@ -585,7 +598,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
               <ArrowRightLeft size={15} />
             </button>
           ) : (
-            <div style={{ width: 34 }} />
+            <div className="ms-espacio34" />
           )}
         </div>
 
@@ -616,7 +629,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
             {variosPisos && (() => {
               const actual = pisoTraslado || pisoDeMesaId(mesas, selectedMesa, config) || pisoVista;
               return (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }} role="tablist" aria-label="Piso de la mesa destino">
+                <div className="ms-pisos-destino" role="tablist" aria-label="Piso de la mesa destino">
                   {pisos.map((p) => (
                     <button key={p.id} role="tab" aria-selected={actual === p.id} onClick={() => setPisoTraslado(p.id)}
                       style={{ minHeight: 40, padding: "0 14px", borderRadius: 999, border: "1px solid var(--c-e4dfce-o)", fontSize: 14, fontWeight: 600, cursor: "pointer", background: actual === p.id ? "var(--chip-on-bg)" : "var(--btn2-bg)", color: actual === p.id ? "var(--chip-on-fg)" : "var(--btn2-fg)", borderColor: actual === p.id ? "transparent" : "var(--btn2-line)" }}>{p.nombre}</button>
@@ -677,9 +690,9 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
             <div className="ancho" style={styles.pedidosWrap}>
               <button style={styles.pedidosResumen} onClick={() => setVerPedidos((v) => !v)}>
                 <span style={styles.pedidosResumenTxt}>
-                  {enCocinaU > 0 && <span style={{ color: "var(--c-c1442d-t)", fontWeight: 700 }}>● {enCocinaU} en cocina</span>}
-                  {listosU > 0 && <span style={{ color: "var(--c-2f6690-t)", fontWeight: 700 }}>● {listosU} para servir</span>}
-                  {enCocinaU === 0 && listosU === 0 && <span style={{ color: "var(--c-5b7553-t)", fontWeight: 700 }}>✓ Todo servido</span>}
+                  {enCocinaU > 0 && <span className="ms-est ms-est-cocina">● {enCocinaU} en cocina</span>}
+                  {listosU > 0 && <span className="ms-est ms-est-listo">● {listosU} para servir</span>}
+                  {enCocinaU === 0 && listosU === 0 && <span className="ms-est ms-est-ok">✓ Todo servido</span>}
                 </span>
                 <span style={{ ...styles.pedidosResumenTotal, display: "inline-flex", alignItems: "center", gap: 6 }}>{money(totalCuenta)} <Chevron abierto={verPedidos} size={15} /></span>
               </button>
@@ -692,7 +705,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
                     if (o.estado === "servido") {
                       return (
                         <div key={o.id} style={styles.pedidoServidoRow}>
-                          <span style={{ color: "var(--c-5b7553-t)" }}>✓</span> {o.items.reduce((a, i) => a + i.qty, 0)} ítems servidos · {money(orderTotal(o))}
+                          <span className="ms-ok">✓</span> {o.items.reduce((a, i) => a + i.qty, 0)} ítems servidos · {money(orderTotal(o))}
                           <span style={styles.miniTicketTime}>{timeLabel(o.ts)}</span>
                         </div>
                       );
@@ -728,7 +741,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
                           const pendientes = it.qty - sv;
                           const abierta = !!lineaAbierta && lineaAbierta.orderId === o.id && lineaAbierta.idx === idx;
                           return (
-                            <div key={idx} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                            <div key={idx} className="ms-col-gap4">
                               <div style={styles.itemEstadoRow}>
                                 <span style={styles.itemEstadoName}>
                                   {it.qty}× {itemNombre(it)}
@@ -786,8 +799,8 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
         )}
 
         <div style={{ ...styles.catPillsWrap, position: "sticky", top: 0, zIndex: 6, background: "var(--c-f7f4ec-b)", boxShadow: "0 1px 0 var(--c-e4dfce-o)" }}>
-          <div style={{ position: "relative" }}>
-            <Search size={17} style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "var(--c-8a8272-t)", pointerEvents: "none" }} />
+          <div className="ms-buscar">
+            <Search size={17} className="ms-buscar-icono" />
             <input style={{ ...styles.searchInput, width: "100%", boxSizing: "border-box", paddingLeft: 40, paddingRight: search ? 38 : 12 }} ref={buscadorProdRef} data-enter="blur" placeholder="Buscar producto…  ( / )" value={search} onChange={(e) => setSearch(e.target.value)} />
             {search && (
               <button aria-label="Borrar búsqueda" onClick={() => setSearch("")} style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", color: "var(--c-8a8272-t)", cursor: "pointer" }}><X size={15} /></button>
@@ -874,7 +887,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
             <div style={styles.noResults}>Sin resultados para "{search}"</div>
           )}
           {!editingOrderId && totalItems === 0 && cuenta && cuentaOrders(orders, cuenta.id).length > 0 && (
-            <div style={{ display: "flex", justifyContent: "center", padding: "6px 0 14px" }}>
+            <div className="ms-fila-centro">
               <button style={{ ...styles.repeatBtn, margin: 0, alignSelf: "center" }} onClick={() => repetirUltimoPedido(cuenta)}><RotateCcw size={14} /> Repetir último pedido de esta cuenta</button>
             </div>
           )}
@@ -895,7 +908,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
               {destinoListo && <span aria-hidden="true" style={{ marginLeft: "auto", opacity: 0.5, fontWeight: 700 }}>›</span>}
             </button>
           )}
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className="ms-fila-gap8">
             {editingOrderId && <button style={styles.cancelEditBtn} onClick={resetDraft}>Descartar</button>}
             {!(notaAbierta || note) && (
               <button style={{ ...styles.cancelEditBtn, flex: "0 0 auto", padding: "0 14px", display: "inline-flex", alignItems: "center", justifyContent: "center" }} onClick={() => setNotaAbierta(true)} aria-label="Agregar nota para cocina" title="Nota para cocina"><MessageSquarePlus size={18} /></button>
@@ -912,7 +925,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
 
   const mesasVisibles = variosPisos ? mesasDelPiso(mesas, pisoVista, config) : mesas;
 
-  // Todo lo que ya salió de cocina y falta llevar, por mesa — mis cuentas abiertas + lo que sube/baja hacia el piso que atiendo.
+  // Todo lo que ya salió de cocina y falta llevar, por mesa: de todas las mesas o solo de las mías, según lo elegido en «Avisos» (más lo que sube/baja hacia el piso que atiendo).
   const paraServirPorMesa = (() => {
     const grupos = [];
     cuentas
@@ -925,7 +938,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
           o.items.forEach((it, idx) => {
             const n = itemListos(o, it) - itemServidos(o, it);
             const traspasoAqui = variosPisos && pisoEntregaDeLinea(it, config) === pisoVista && pisoPrepDeLinea(it, config) !== pisoVista;
-            if (!mia && !traspasoAqui) return;
+            if (!mia && !traspasoAqui && !todasLasMesas) return;
             if (n > 0) lineas.push({ orderId: o.id, idx, nombre: itemNombre(it), n, faltan: it.qty - itemListos(o, it), ts: o.ts, desde: traspasoAqui ? nombrePiso(config, pisoPrepDeLinea(it, config)) : null, de: mia ? null : c.mesero });
           });
         });
@@ -946,134 +959,35 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
         const c = cuentaDeMesa(cuentas, menuMesa);
         return <HojaAcciones titulo={mesaNombre(mesas, menuMesa)} subtitulo={c ? (esPorLiberar(c) ? "Ya pagó · por liberar" : `Con cuenta desde ${timeLabel(c.ts)}`) : "Libre"} acciones={accionesMesa(menuMesa)} onCerrar={() => setMenuMesa(null)} />;
       })()}
-      {liberarCuenta && (
-        <Hoja onCerrar={() => setLiberarCuenta(null)} ancho={440} gap={12} label="Liberar mesa">
-{({ cerrar: cerrarHoja }) => (
-<>
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 700, color: "var(--c-242019-t)" }}>{mesaNombre(mesas, liberarCuenta.mesa)} ya pagó</div>
-            <div style={{ fontSize: 13.5, color: "var(--c-5c5648-t)", lineHeight: 1.5 }}>La cuenta está cobrada y la mesa sigue ocupada hasta que se libere. Libérala cuando el cliente ya se haya ido.</div>
-            <button style={styles.sendBtn} onClick={() => liberarMesa(liberarCuenta)}>Liberar mesa</button>
-            <button style={styles.cancelEditBtn} onClick={() => { const m = liberarCuenta.mesa; setLiberarCuenta(null); enterMesa(m); }}>Siguen aquí · pedir más</button>
-            <button style={styles.cancelEditBtn} onClick={cerrarHoja}>Cancelar</button>
-          </>
-)}
-</Hoja>
-      )}
+      <HojaLiberarMesa liberarCuenta={liberarCuenta} setLiberarCuenta={setLiberarCuenta} mesas={mesas} liberarMesa={liberarMesa} enterMesa={enterMesa} />
       <div className="ancho" style={styles.mesaGridHeader}>
         <div>
           <div style={styles.pageEyebrow}>SALÓN</div>
           <div style={styles.pageTitle}>Mesas</div>
         </div>
+        <button type="button" className="ms-btn-avisos" onClick={() => setVerAvisos(true)} aria-label="Avisos de platos listos" title="Avisos de platos listos">
+          {sonidoAviso.silencio ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          <span>{sonidoAviso.silencio ? "Sin sonido" : todasLasMesas ? "Todas las mesas" : "Mis mesas"}</span>
+        </button>
       </div>
+      {verAvisos && <HojaAvisosMesero sonido={sonidoAviso} setSonido={setSonidoAviso} avisos={avisosMesero} setAvisos={setAvisosMesero} onCerrar={() => setVerAvisos(false)} />}
       <Segmentado className="ancho" ariaLabel="Vista de mesas" style={styles.vistaMesasSwitch}>
         <button role="tab" aria-selected={vistaMesas === "grid"} style={{ ...styles.vistaMesasBtn, ...(vistaMesas === "grid" ? styles.vistaMesasBtnActive : {}) }} onClick={() => setVistaMesas("grid")}>Cuadrícula</button>
         <button role="tab" aria-selected={vistaMesas === "plano"} style={{ ...styles.vistaMesasBtn, ...(vistaMesas === "plano" ? styles.vistaMesasBtnActive : {}) }} onClick={() => setVistaMesas("plano")}>Plano</button>
       </Segmentado>
-      {variosPisos && (
-        <Segmentado className="ancho" ariaLabel="Piso" style={{ display: "flex", gap: 8, overflowX: "auto", padding: "0 16px 10px", WebkitOverflowScrolling: "touch" }}>
-          {pisos.map((p) => {
-            const activa = pisoVista === p.id;
-            const ocupadas = cuentas.filter((c) => c.estado === "abierta" && pisoDeMesaId(mesas, c.mesa, config) === p.id).length;
-            return (
-              <button key={p.id} role="tab" aria-selected={activa} onClick={() => elegirPisoVista(p.id)}
-                style={{ flexShrink: 0, minHeight: 44, padding: "0 16px", borderRadius: 999, fontSize: 14.5, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 8, border: "1px solid var(--c-e4dfce-o)", background: activa ? "var(--chip-on-bg)" : "var(--btn2-bg)", color: activa ? "var(--chip-on-fg)" : "var(--btn2-fg)", borderColor: activa ? "transparent" : "var(--btn2-line)" }}>
-                {p.nombre}{ocupadas > 0 && <span style={{ fontSize: 12, fontWeight: 800, padding: "1px 7px", borderRadius: 999, background: activa ? "rgba(255,255,255,.25)" : "var(--c-f1ecdd-b)" }}>{ocupadas}</span>}
-              </button>
-            );
-          })}
-        </Segmentado>
-      )}
+      {variosPisos && <SelectorPisos pisos={pisos} pisoVista={pisoVista} cuentas={cuentas} mesas={mesas} config={config} elegirPisoVista={elegirPisoVista} />}
       <div style={styles.mesasScroll} data-swipe-pestanas="">
-        {paraServirPorMesa.length > 0 && (
-          <div className="ancho" style={styles.paraServirWrap}>
-            <div style={styles.paraServirTitulo}><Volume2 size={13} /> PARA SERVIR AHORA</div>
-            {paraServirPorMesa.map((g) => (
-              <div key={g.mesa} className="anim-in" style={styles.paraServirCard}>
-                <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-                  <button style={styles.paraServirMesa} onClick={() => enterMesa(g.mesa)}>{g.nombre} ›</button>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: COLOR_NIVEL[nivelEspera(g.ts, umbralesServir, ahoraServir)] }}>pedido {haceCuanto(g.ts, ahoraServir)}</span>
-                </div>
-                {g.lineas.map((l) => (
-                  <div key={`${l.orderId}-${l.idx}`} style={styles.paraServirLinea}>
-                    <span style={styles.paraServirTxt}><b>{l.n}×</b> {l.nombre}{l.desde ? <span style={{ ...styles.paraServirFaltan, color: "var(--c-2f6690-t)" }}> · viene de {l.desde}{l.de ? ` (${l.de})` : ""}</span> : null}{l.faltan > 0 ? <span style={styles.paraServirFaltan}> · faltan {l.faltan} en cocina</span> : null}</span>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                      {l.n > 1 && <button style={styles.servirTodasBtn} onClick={() => servirLinea(l.orderId, l.idx)} title="Servir todas las que están listas">Todas ({l.n})</button>}
-                      <button style={styles.marcarServidoBtn} onClick={() => servirItem(l.orderId, l.idx)}><Check size={12} /> Servir{l.n > 1 ? " 1" : ""}</button>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
+        <ParaServirAhora paraServirPorMesa={paraServirPorMesa} umbralesServir={umbralesServir} ahoraServir={ahoraServir} enterMesa={enterMesa} servirLinea={servirLinea} servirItem={servirItem} />
       <Transicion clave={`${vistaMesas}|${pisoVista}`} indice={(vistaMesas === "plano" ? 1000 : 0) + Math.max(0, pisos.findIndex((p) => p.id === pisoVista))}>
       {vistaMesas === "plano" ? (
         <div style={{ padding: "0 16px 16px" }}>
           <PlanoSalon mesas={mesasVisibles} zonas={planoDe(config, pisoVista).zonas || []} alto={planoDe(config, pisoVista).alto || 100} cuentas={cuentas} orders={orders} editable={false} onTapMesa={tocarMesa} />
         </div>
       ) : (
-        <div className="ancho" style={styles.mesaGrid}>
-          {mesasVisibles.length === 0 && (
-            <div style={styles.cajaEmptyText}>{variosPisos ? "Este piso todavía no tiene mesas. El administrador las agrega en Mesas." : 'No hay mesas creadas todavía. Toca "Mesas" para agregar la primera.'}</div>
-          )}
-          {mesasVisibles.map((m) => {
-            const cuenta = cuentaDeMesa(cuentas, m.id);
-            const visual = estadoVisualMesa(cuenta, cuenta ? cuentaOrders(orders, cuenta.id) : []);
-            // Mesas juntas: se dibujan fusionadas en un solo bloque (2, 3… recuadros pegados con una sola cuenta).
-            const miembros = cuenta ? mesas.filter((x) => cuentaCubre(cuenta, x.id)) : [];
-            if (miembros.length > 1) {
-              if (miembros[0].id !== m.id) return null; // el bloque se dibuja una sola vez, en la primera mesa del grupo
-              const n = miembros.length;
-              const cols = n <= 3 ? n : n === 4 ? 2 : 3;
-              return (
-                <div key={"fus-" + cuenta.id} className="anim-in" style={{ ...styles.mesaFusion, borderColor: visual.bg }}>
-                  <div style={{ ...styles.mesaFusionGrid, gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
-                    {miembros.map((x) => (
-                      <button key={x.id} style={styles.mesaFusionTile} onClick={() => tocarMesa(x.id)} {...mantener(() => setMenuMesa(x.id))}>
-                        <span style={styles.mesaCardNum}>{x.nombre}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <div style={styles.mesaFusionPie}>
-                    <span style={{ ...styles.mesaCardTag, background: visual.bg, color: visual.color }}>{visual.tag}</span>
-                    <span style={styles.mesaCardSince}>{n} mesas juntas · {esPorLiberar(cuenta) ? `pagada ${timeLabel(cuenta.pagadaTs)}` : `desde ${timeLabel(cuenta.ts)}`}</span>
-                  </div>
-                </div>
-              );
-            }
-            return (
-              <button key={m.id} data-mesa-tile="" className="anim-in" style={styles.mesaCard} onClick={() => tocarMesa(m.id)} {...mantener(() => setMenuMesa(m.id))}>
-                <span style={styles.mesaCardNum}>{m.nombre}</span>
-                <span style={{ ...styles.mesaCardTag, background: visual.bg, color: visual.color }}>{visual.tag}</span>
-                {visual.extra && <span style={styles.mesaCardExtra}>{visual.extra}</span>}
-                {!cuenta && (() => { const res = reservaProxima(reservas, m.id); return res ? <span style={{ ...styles.mesaCardExtra, color: "var(--warn-solid)", fontWeight: 700 }}>Reserva {new Date(res.ts).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })} · {res.nombre}</span> : null; })()}
-                {cuenta && <span style={styles.mesaCardSince}>{esPorLiberar(cuenta) ? `pagada ${timeLabel(cuenta.pagadaTs)}` : `desde ${timeLabel(cuenta.ts)}`}</span>}
-              </button>
-            );
-          })}
-        </div>
+        <GrillaMesas mesasVisibles={mesasVisibles} mesas={mesas} cuentas={cuentas} orders={orders} reservas={reservas} variosPisos={variosPisos} tocarMesa={tocarMesa} setMenuMesa={setMenuMesa} />
       )}
       </Transicion>
-      <div className="ancho" style={styles.externosWrap}>
-        <div style={styles.catLabel}>PARA LLEVAR Y DOMICILIOS</div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button data-atajo="nuevo" style={styles.externoBtn} onClick={() => setNuevoExterno("llevar")}><ShoppingBag size={16} /> Para llevar</button>
-          <button style={styles.externoBtn} onClick={() => setNuevoExterno("domicilio")}><Bike size={16} /> Domicilio</button>
-        </div>
-        {cuentas.filter((c) => esExterna(c) && c.estado === "abierta").sort((a, b) => a.ts - b.ts).map((c) => {
-          const visual = estadoVisualMesa(c, cuentaOrders(orders, c.id));
-          return (
-            <button key={c.id} style={styles.externoCard} className="anim-in" onClick={() => enterMesa(c.mesa)}>
-              <span style={styles.externoIcon}>{c.tipo === "domicilio" ? <Bike size={18} /> : <ShoppingBag size={18} />}</span>
-              <span style={styles.externoInfo}>
-                <span style={styles.externoNombre}>{mesaNombre(mesas, c.mesa)}</span>
-                <span style={styles.externoSub}>{c.cliente && c.cliente.direccion ? c.cliente.direccion : `desde ${timeLabel(c.ts)}`}</span>
-              </span>
-              <span style={{ ...styles.mesaCardTag, background: visual.bg, color: visual.color }}>{visual.tag}</span>
-            </button>
-          );
-        })}
-      </div>
+      <ExternosLista cuentas={cuentas} orders={orders} mesas={mesas} enterMesa={enterMesa} setNuevoExterno={setNuevoExterno} />
       </div>
       {nuevoExterno && <NuevoPedidoExterno tipo={nuevoExterno} onCancel={() => setNuevoExterno(null)} onCrear={crearExterno} />}
     </div>

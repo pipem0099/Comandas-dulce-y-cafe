@@ -4,9 +4,8 @@ import {
 } from "lucide-react";
 import { vibrar } from "../theme.js";
 import { getEstaciones, estacionDeLinea, itemNombre } from "../logica.js";
-import { mostrarNotificacionSistema, playBeep, playTono, TONOS, leerSonido, guardarSonido } from "../avisos.js";
-import { Hoja } from "../componentes/Hoja.jsx";
-import { Interruptor } from "../componentes/FilasIos.jsx";
+import { mostrarNotificacionSistema, playBeep, leerSonido } from "../avisos.js";
+import { HojaSonido } from "../componentes/HojaSonido.jsx";
 import { AvisoActivarNotificaciones, Segmentado } from "../componentes/Comunes.jsx";
 import { styles } from "../estilos.js";
 import { avisar } from "../avisos.jsx";
@@ -237,34 +236,7 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
   return (
     <div style={{ ...styles.screenDark, ...(flash ? styles.screenFlash : {}) }}>
       <AvisoActivarNotificaciones />
-      {verSonido && (
-        <Hoja onCerrar={() => setVerSonido(false)} ancho={420} gap={10} label="Sonido de pedidos nuevos" z={90} centro>
-          {({ cerrar }) => (
-            <>
-              <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 700 }}>Sonido de pedidos</div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 48 }}>
-                <span style={{ fontSize: 15 }}>Sonido activado</span>
-                <Interruptor valor={!sonido.silencio} onChange={(v) => setSonido(guardarSonido({ silencio: !v }))} etiqueta="Activar el sonido de pedidos nuevos" />
-              </div>
-              <div style={{ borderRadius: 14, border: "1px solid var(--c-e4dfce-o)", background: "var(--c-fffdf8-b)", overflow: "hidden", opacity: sonido.silencio ? 0.5 : 1, transition: "opacity .2s" }}>
-                {TONOS.map((t, i) => (
-                  <button key={t.id} type="button" disabled={sonido.silencio} aria-pressed={sonido.tono === t.id}
-                    onClick={() => { setSonido(guardarSonido({ tono: t.id })); playTono(t.id); }}
-                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%", minHeight: 52, padding: "10px 14px", border: "none", borderBottom: i === TONOS.length - 1 ? "none" : "1px solid var(--c-e4dfce-o)", background: "transparent", color: "var(--c-242019-t)", textAlign: "left", cursor: "pointer", font: "inherit" }}>
-                    <span style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                      <span style={{ fontSize: 14.5, fontWeight: 600 }}>{t.nombre}</span>
-                      <span style={{ fontSize: 11.5, color: "var(--c-8a8272-t)" }}>{t.nota}</span>
-                    </span>
-                    {sonido.tono === t.id && <Check size={18} color="var(--accent)" aria-hidden="true" />}
-                  </button>
-                ))}
-              </div>
-              <div style={{ fontSize: 12, color: "var(--c-8a8272-t)" }}>Se guarda en este dispositivo. Toca un tono para escucharlo.</div>
-              <button type="button" onClick={cerrar} style={{ minHeight: 44, borderRadius: 12, border: "1px solid var(--btn2-line)", background: "var(--btn2-bg)", color: "var(--btn2-fg)", fontSize: 14.5, fontWeight: 600, cursor: "pointer" }}>Listo</button>
-            </>
-          )}
-        </Hoja>
-      )}
+      {verSonido && <HojaSonido titulo="Sonido de pedidos" ayudaActivar="Activar el sonido de pedidos nuevos" sonido={sonido} setSonido={setSonido} onCerrar={() => setVerSonido(false)} />}
       <div style={ck.cabecera}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <div style={ck.titulo}>Cocina</div>

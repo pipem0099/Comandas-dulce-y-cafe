@@ -26,11 +26,10 @@ const C = {
   texto: "var(--c-242019-t)", suave: "var(--c-8a8272-t)", medio: "var(--c-5c5648-t)", rojo: "var(--c-c1442d-t)",
   verde: "var(--pago-ok)", oro: "var(--c-b98a2e-t)", fondo: "var(--c-fffdf8-b)", borde: "var(--c-e4dfce-o)", suaveBg: "var(--c-ede7d8-b)",
 };
+/* `caja` y `titulo` siguen aquí solo para <Plegable>, que los recibe como estilo; el resto de la pantalla usa las clases .an-* de index.css. */
 const caja = { background: C.fondo, border: `1px solid ${C.borde}`, borderRadius: 14, padding: 14, marginBottom: 12 };
 const titulo = { fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5, letterSpacing: 1.2, color: "#9BA4B0", fontWeight: 700, margin: "16px 0 8px", textTransform: "uppercase" };
-const nota = { fontSize: 12.5, color: C.medio, lineHeight: 1.5 };
 const entrada = { width: 70, padding: "8px 10px", borderRadius: 10, border: `1px solid ${C.borde}`, background: C.fondo, color: C.texto, fontSize: 14, textAlign: "right" };
-const boton = { padding: "9px 14px", borderRadius: 12, border: `1px solid ${C.borde}`, background: C.suaveBg, color: C.texto, fontSize: 13, fontWeight: 700, cursor: "pointer" };
 const firmado = (v) => `${v >= 0 ? "+" : "−"}${money(Math.abs(v))}`;
 
 function Tabs({ valor, onChange, opciones }) {
@@ -56,7 +55,7 @@ function Linea({ a, b, sub, color, fuerte, onClick }) {
 function Barra({ pct, color }) {
   return <div style={{ height: 6, borderRadius: 4, background: C.suaveBg, overflow: "hidden" }}><div style={{ width: `${Math.max(2, Math.min(100, pct))}%`, height: "100%", background: color || C.rojo }} /></div>;
 }
-function Vacio({ children }) { return <div style={{ ...nota, padding: "10px 2px", color: C.suave }}>{children}</div>; }
+function Vacio({ children }) { return <div className="an-nota suave" style={{ padding: "10px 2px" }}>{children}</div>; }
 
 /* ───────── 1 y 2 · Resumen: comparación, ticket y personas ───────── */
 function Resumen({ ventas, ahora }) {
@@ -84,10 +83,10 @@ function Resumen({ ventas, ahora }) {
         <span style={{ fontSize: 14, fontWeight: 800, color: colorMarca }}>{marca}</span>
         <span style={styles.turnoEsperadoLabel}>{A.cuentas} {A.cuentas === 1 ? "cuenta" : "cuentas"} · antes: {money(B.venta)} ({B.cuentas})</span>
       </div>
-      <div style={{ ...nota, marginBottom: 12 }}>{frase}</div>
+      <div className="an-nota" style={{ marginBottom: 12 }}>{frase}</div>
 
       {d && Math.abs(d.total) > 0 && (
-        <div style={caja}>
+        <div className="an-caja">
           <div style={{ fontSize: 13.5, fontWeight: 800, color: C.texto, marginBottom: 8 }}>¿Por qué cambió?</div>
           <div style={{ display: "flex", height: 10, borderRadius: 6, overflow: "hidden", background: C.suaveBg, marginBottom: 10 }}>
             <div style={{ width: `${(Math.abs(d.afluencia) / totalEfecto) * 100}%`, background: C.oro }} />
@@ -95,7 +94,7 @@ function Resumen({ ventas, ahora }) {
           </div>
           <Linea a={<><span style={{ color: C.oro }}>●</span> {d.afluencia >= 0 ? "Más clientes (cuentas)" : "Menos clientes (cuentas)"}</>} b={firmado(d.afluencia)} color={d.afluencia >= 0 ? C.verde : C.rojo} />
           <Linea a={<>● {d.ticket >= 0 ? "Más consumo por cuenta" : "Menos consumo por cuenta"}</>} b={firmado(d.ticket)} color={d.ticket >= 0 ? C.verde : C.rojo} />
-          <div style={{ ...nota, marginTop: 6 }}>
+          <div className="an-nota" style={{ marginTop: 6 }}>
             {Math.abs(d.afluencia) >= Math.abs(d.ticket)
               ? "El cambio viene sobre todo de cuánta gente llegó."
               : "El cambio viene sobre todo de cuánto consume cada cuenta: mira el menú y las sugerencias de venta."}
@@ -103,18 +102,18 @@ function Resumen({ ventas, ahora }) {
         </div>
       )}
 
-      <div style={titulo}>Ticket y personas</div>
-      <div style={caja}>
+      <div className="an-titulo">Ticket y personas</div>
+      <div className="an-caja">
         <Linea a="Ticket promedio por cuenta" b={<NumeroAnimado valor={A.ticket} formato={money} />} sub={`antes ${money(B.ticket)}`} />
         <Linea a="Cuentas atendidas" b={String(A.cuentas)} sub={`antes ${B.cuentas}`} />
         {A.ticketPersona !== null
           ? <Linea a="Ticket por persona" b={<NumeroAnimado valor={A.ticketPersona} formato={money} />} />
           : A.cuentas === 0 ? null : <Vacio>Anota cuántas personas había en cada mesa (en la cuenta) para ver el ticket por persona.</Vacio>}
         {A.ticketPersona !== null && A.cuentasConPersonas < A.cuentas && (
-          <div style={{ ...nota, color: C.suave }}>Calculado con {A.cuentasConPersonas} de {A.cuentas} cuentas que tienen personas anotadas.</div>
+          <div className="an-nota suave">Calculado con {A.cuentasConPersonas} de {A.cuentas} cuentas que tienen personas anotadas.</div>
         )}
       </div>
-      <div style={caja}>
+      <div className="an-caja">
         <Linea a="Descuentos y cortesías" b={<NumeroAnimado valor={A.descuento} formato={money} />} color={A.descuento > 0 ? C.rojo : C.suave} />
         <Linea a="Propinas (no son venta)" b={<NumeroAnimado valor={A.propinas} formato={money} />} />
       </div>
@@ -147,9 +146,9 @@ function Productos({ ventas, menu, insumos, plantilla, ahora, onCostos }) {
         </span>
       </div>
       {rent.cobertura < 0.8 && rent.ventaTotal > 0 && (
-        <div style={{ ...caja, display: "flex", gap: 10, alignItems: "center" }}>
-          <div style={{ ...nota, flex: 1 }}>Faltan costos en parte de lo vendido, y el margen real puede ser distinto. Puedes cargarlos o usar porcentajes estimados por categoría.</div>
-          <button style={boton} onClick={onCostos}>Costos</button>
+        <div className="an-caja" style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <div className="an-nota" style={{ flex: 1 }}>Faltan costos en parte de lo vendido, y el margen real puede ser distinto. Puedes cargarlos o usar porcentajes estimados por categoría.</div>
+          <button className="an-boton" onClick={onCostos}>Costos</button>
         </div>
       )}
       <Tabs valor={vista} onChange={setVista} opciones={[["mas", "Más ganancia"], ["menos", "Menos ganancia"], ["sin", "Sin ventas"]]} />
@@ -157,12 +156,12 @@ function Productos({ ventas, menu, insumos, plantilla, ahora, onCostos }) {
       {vista !== "sin" && (lista.length === 0 ? <Vacio>{rent.ventaTotal > 0 ? "Hay ventas en este período, pero ninguna tiene costo cargado todavía. Carga los costos en «Costos» para ver la ganancia." : `No hay ventas en los últimos ${dias} días.`}</Vacio> : lista.map((p) => {
         const c = p.clase ? CLASES[p.clase] : null;
         return (
-          <div key={p.id} style={{ ...caja, padding: 12, marginBottom: 8 }}>
+          <div key={p.id} className="an-caja" style={{ padding: 12, marginBottom: 8 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
               <span style={{ fontSize: 14, fontWeight: 700, color: C.texto }}>{p.name}</span>
               <span style={{ fontSize: 14, fontWeight: 800, color: p.margen < 0 ? C.rojo : C.texto }}>{p.estimado ? "~" : ""}{money(p.margen)}</span>
             </div>
-            <div style={{ ...nota, margin: "2px 0 6px" }}>
+            <div className="an-nota" style={{ margin: "2px 0 6px" }}>
               {p.qty} {p.qty === 1 ? "unidad" : "unidades"} · margen {Math.round(p.margenPct)}%{p.estimado ? " (costo estimado)" : ""}
               {c && <> · <b style={{ color: c[2] }}>{c[0]}</b></>}
             </div>
@@ -171,20 +170,20 @@ function Productos({ ventas, menu, insumos, plantilla, ahora, onCostos }) {
         );
       }))}
       {vista !== "sin" && rent.productos.length >= 4 && (
-        <div style={{ ...nota, color: C.suave }}>Se ordena por ganancia en pesos, no por unidades vendidas: el más vendido no siempre es el que más deja.</div>
+        <div className="an-nota suave">Se ordena por ganancia en pesos, no por unidades vendidas: el más vendido no siempre es el que más deja.</div>
       )}
       {vista === "sin" && (mu.datosInsuficientes
         ? <Vacio>Todavía no hay 30 días de ventas ({Math.floor(mu.diasDeDatos)} hasta ahora). Cuando los haya, aquí verás qué productos no se venden.</Vacio>
         : <>
-          <div style={titulo}>Sin ventas en {Math.max(30, dias)} días ({mu.muertos.length})</div>
+          <div className="an-titulo">Sin ventas en {Math.max(30, dias)} días ({mu.muertos.length})</div>
           {mu.muertos.length === 0 ? <Vacio>Todo el menú tuvo ventas. 👌</Vacio> : mu.muertos.map((m) => (
             <Linea key={m.id} a={m.name} b={m.cat || ""} />
           ))}
-          <div style={titulo}>Casi sin ventas ({mu.moribundos.length})</div>
+          <div className="an-titulo">Casi sin ventas ({mu.moribundos.length})</div>
           {mu.moribundos.length === 0 ? <Vacio>Ninguno.</Vacio> : mu.moribundos.map((m) => (
             <Linea key={m.id} a={m.name} b={`${m.qty} ${m.qty === 1 ? "unidad" : "unidades"}`} />
           ))}
-          <div style={{ ...nota, color: C.suave, marginTop: 8 }}>Los productos nuevos (menos de 14 días) y los marcados de temporada no se cuentan.</div>
+          <div className="an-nota suave" style={{ marginTop: 8 }}>Los productos nuevos (menos de 14 días) y los marcados de temporada no se cuentan.</div>
         </>)}
     </>
   );
@@ -205,40 +204,40 @@ function Perdidas({ ventas, cuentas, ahora, usuarioActual }) {
   return (
     <>
       <Tabs valor={dias} onChange={setDias} opciones={[[7, "7 días"], [30, "30 días"], [90, "90 días"]]} />
-      <div style={caja}>
+      <div className="an-caja">
         <Linea a="Cancelado sin cobrar" b={money(totCancel)} color={totCancel > 0 ? C.rojo : C.suave} />
         <Linea a="Descuentos y cortesías" b={money(totDesc)} color={totDesc > 0 ? C.rojo : C.suave} />
       </div>
 
-      <div style={titulo}>Por empleado (responsable de la cuenta)</div>
+      <div className="an-titulo">Por empleado (responsable de la cuenta)</div>
       {m.empleados.length === 0 ? <Vacio>Sin movimiento en este período.</Vacio> : m.empleados.map((e) => (
-        <div key={e.nombre} style={{ ...caja, padding: 12, marginBottom: 8, borderColor: e.revisar ? "var(--c-c1442d-t)" : C.borde }}>
+        <div key={e.nombre} className="an-caja" style={{ padding: 12, marginBottom: 8, borderColor: e.revisar ? "var(--c-c1442d-t)" : C.borde }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <span style={{ fontSize: 14, fontWeight: 700, color: C.texto }}>{e.nombre}</span>
             {e.revisar && <span style={{ fontSize: 11.5, fontWeight: 800, color: C.rojo }}>PARA REVISAR</span>}
           </div>
-          <div style={{ ...nota, margin: "2px 0 6px" }}>{e.cuentas} cuentas · {money(e.venta)} vendidos</div>
+          <div className="an-nota" style={{ margin: "2px 0 6px" }}>{e.cuentas} cuentas · {money(e.venta)} vendidos</div>
           <Linea a={`Cancelaciones (${e.cancelN})`} b={`${money(e.cancelMonto)} · ${(e.tasaCancel * 100).toFixed(1)}%`} color={e.cancelN > 0 ? C.rojo : C.suave} />
           <Linea a={`Descuentos (${e.descN})`} b={`${money(e.descMonto)} · ${(e.tasaDesc * 100).toFixed(1)}%`} color={e.descN > 0 ? C.rojo : C.suave} />
-          {e.revisar && <div style={{ ...nota, color: C.rojo, marginTop: 4 }}>{razon(e)}. Revisa los motivos antes de sacar conclusiones.</div>}
+          {e.revisar && <div className="an-nota rojo" style={{ marginTop: 4 }}>{razon(e)}. Revisa los motivos antes de sacar conclusiones.</div>}
         </div>
       ))}
       {!m.equipoSuficiente && m.empleados.length > 0 && (
-        <div style={{ ...nota, color: C.suave }}>Para comparar entre compañeros se necesitan al menos 3 personas con 10 o más cuentas en el período.</div>
+        <div className="an-nota suave">Para comparar entre compañeros se necesitan al menos 3 personas con 10 o más cuentas en el período.</div>
       )}
 
-      <div style={titulo}>Línea de tiempo</div>
+      <div className="an-titulo">Línea de tiempo</div>
       {m.eventos.length === 0 ? <Vacio>Sin cancelaciones ni descuentos en este período.</Vacio> : m.eventos.slice(0, 40).map((e, i) => (
         <div key={`${e.ts}-${i}`} style={{ padding: "8px 0", borderBottom: `1px solid ${C.borde}` }}>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: C.texto, fontWeight: 700 }}>
             <span>{e.tipo === "cancelacion" ? "Cancelación" : "Descuento"} · mesa {e.mesa}</span><span style={{ color: C.rojo }}>{money(e.monto)}</span>
           </div>
-          <div style={nota}>{dateTimeLabel(e.ts)} · responsable: {e.responsable}{e.autorizo ? ` · autorizó: ${e.autorizo}` : ""}</div>
-          {e.motivo && <div style={{ ...nota, color: C.suave }}>Motivo: {e.motivo}</div>}
+          <div className="an-nota">{dateTimeLabel(e.ts)} · responsable: {e.responsable}{e.autorizo ? ` · autorizó: ${e.autorizo}` : ""}</div>
+          {e.motivo && <div className="an-nota suave">Motivo: {e.motivo}</div>}
         </div>
       ))}
 
-      <div style={{ ...caja, marginTop: 20 }}><BitacoraControl usuarioActual={usuarioActual} /></div>
+      <div className="an-caja" style={{ marginTop: 20 }}><BitacoraControl usuarioActual={usuarioActual} /></div>
     </>
   );
 }
@@ -257,7 +256,7 @@ function Semana({ ventas, menu, insumos, config, persistConfig, ahora }) {
   const hoy = plan.dias[new Date(ahora).getDay()];
   return (
     <>
-      {!plan.suficiente && <div style={caja}><div style={nota}>Todavía hay pocas ventas guardadas (se necesitan al menos 2 semanas) y estos números pueden cambiar mucho. Mejoran con cada semana de uso.</div></div>}
+      {!plan.suficiente && <div className="an-caja"><div className="an-nota">Todavía hay pocas ventas guardadas (se necesitan al menos 2 semanas) y estos números pueden cambiar mucho. Mejoran con cada semana de uso.</div></div>}
       {hoy && hoy.n > 0 && (
         <div style={styles.cajaTotalCard}>
           <span style={styles.cajaTotalLabel}>Un {hoy.nombre.toLowerCase()} normal</span>
@@ -265,7 +264,7 @@ function Semana({ ventas, menu, insumos, config, persistConfig, ahora }) {
           <span style={styles.turnoEsperadoLabel}>Suele estar entre {money(hoy.p25)} y {money(hoy.p75)} · {hoy.n} {hoy.n === 1 ? "semana" : "semanas"} de datos</span>
         </div>
       )}
-      <div style={titulo}>Venta esperada por día</div>
+      <div className="an-titulo">Venta esperada por día</div>
       {ORDEN_SEMANA.map((w) => {
         const d = plan.dias[w];
         return (
@@ -277,11 +276,11 @@ function Semana({ ventas, menu, insumos, config, persistConfig, ahora }) {
           </div>
         );
       })}
-      {plan.g !== 1 && <div style={{ ...nota, color: C.suave, marginTop: 6 }}>Ajustado {plan.g > 1 ? "al alza" : "a la baja"} ({Math.round((plan.g - 1) * 100)}%) por la tendencia de las últimas 4 semanas.</div>}
+      {plan.g !== 1 && <div className="an-nota suave" style={{ marginTop: 6 }}>Ajustado {plan.g > 1 ? "al alza" : "a la baja"} ({Math.round((plan.g - 1) * 100)}%) por la tendencia de las últimas 4 semanas.</div>}
 
-      <div style={titulo}>Cuándo se vende (promedio por hora)</div>
+      <div className="an-titulo">Cuándo se vende (promedio por hora)</div>
       {!hayVentas ? <Vacio>Aún no hay ventas para dibujar el mapa.</Vacio> : (
-        <div style={{ ...caja, padding: 0, overflow: "hidden" }}>
+        <div className="an-caja" style={{ padding: 0, overflow: "hidden" }}>
           <div style={{ overflowX: "auto", padding: "14px 12px 10px" }} tabIndex={0} aria-label="Mapa de ventas por día y hora; desliza para ver todas las horas">
             <div style={{ minWidth: 48 + horas.length * 36 }}>
               <div style={{ display: "flex", gap: 6, paddingLeft: 48, marginBottom: 8 }}>
@@ -303,24 +302,24 @@ function Semana({ ventas, menu, insumos, config, persistConfig, ahora }) {
               ))}
             </div>
           </div>
-          <div style={{ ...nota, color: C.suave, padding: "0 14px 12px" }}>Más intenso = más ventas. Desliza hacia el lado para ver todas las horas.</div>
+          <div className="an-nota suave" style={{ padding: "0 14px 12px" }}>Más intenso = más ventas. Desliza hacia el lado para ver todas las horas.</div>
         </div>
       )}
 
-      <div style={titulo}>Personal sugerido en la hora pico</div>
-      <div style={caja}>
+      <div className="an-titulo">Personal sugerido en la hora pico</div>
+      <div className="an-caja">
         {ORDEN_SEMANA.map((w) => { const d = plan.dias[w]; return (
           <Linea key={w} a={d.nombre} b={d.franja ? rangoHoras(d.franja.desde, d.franja.hasta) : "—"} sub={d.franja ? `${d.personalPico} ${d.personalPico === 1 ? "mesero" : "meseros"}` : "Sin datos"} />
         ); })}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 8 }}>
-          <span style={nota}>Cuentas que atiende un mesero por hora</span>
+          <span className="an-nota">Cuentas que atiende un mesero por hora</span>
           <input type="number" min="1" max="30" inputMode="numeric" style={entrada} defaultValue={cpm}
             onBlur={(e) => { const v = Math.max(1, Math.min(30, Math.round(Number(e.target.value) || 6))); if (v !== cpm) persistConfig({ ...config, cuentasPorMeseroHora: v }); }} />
         </div>
-        <div style={{ ...nota, color: C.suave, marginTop: 4 }}>Es una guía: ajústala a la velocidad real de tu equipo.</div>
+        <div className="an-nota suave" style={{ marginTop: 4 }}>Es una guía: ajústala a la velocidad real de tu equipo.</div>
       </div>
 
-      <div style={titulo}>Qué comprar para los próximos 3 días</div>
+      <div className="an-titulo">Qué comprar para los próximos 3 días</div>
       {!compras.suficiente ? <Vacio>Se necesitan 2 semanas de ventas y recetas con insumos cargados para sugerir compras.</Vacio>
         : compras.filas.length === 0 ? <Vacio>Con lo que tienes en inventario alcanza para lo esperado, o aún no hay recetas con insumos.</Vacio>
         : compras.filas.map((f) => (
@@ -372,7 +371,7 @@ function Costos({ ventas, menu, persistMenu, insumos, config, persistConfig, aho
   const precioDe = (id) => { const m = (menu || []).find((x) => x.id === id); return m ? m.price : 0; };
   return (
     <>
-      <div style={{ ...caja, marginBottom: 12 }}>
+      <div className="an-caja" style={{ marginBottom: 12 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 15, fontWeight: 600, color: C.texto, display: "flex", alignItems: "center", gap: 2 }}>Costos estimados y sugerencias de precio
@@ -388,22 +387,22 @@ function Costos({ ventas, menu, persistMenu, insumos, config, persistConfig, aho
       </div>
       {hayCambios && (
         <>
-          <div style={titulo}>Precios que cambiaste con sugerencias</div>
-          <div style={caja}>
+          <div className="an-titulo">Precios que cambiaste con sugerencias</div>
+          <div className="an-caja">
             {Object.entries(cambios).map(([id, c]) => (
               <div key={id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "6px 0" }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: 14, color: C.texto, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nombre || id}</div>
                   <div style={{ fontSize: 12, color: C.suave }}>{money(c.anterior)} → {money(c.nuevo)}</div>
                 </div>
-                <button style={{ ...boton, minHeight: 44 }} onClick={() => restaurar(id)}>Restaurar {money(c.anterior)}</button>
+                <button className="an-boton" style={{ minHeight: 44 }} onClick={() => restaurar(id)}>Restaurar {money(c.anterior)}</button>
               </div>
             ))}
-            {Object.keys(cambios).length > 1 && <button style={{ ...boton, marginTop: 8, minHeight: 44 }} onClick={restaurarTodos}>Restaurar todos los precios anteriores</button>}
+            {Object.keys(cambios).length > 1 && <button className="an-boton" style={{ marginTop: 8, minHeight: 44 }} onClick={restaurarTodos}>Restaurar todos los precios anteriores</button>}
           </div>
         </>
       )}
-      {!activo ? <div style={nota}>Con esta opción apagada, los márgenes solo usan los costos que ya cargaste en Menú y precios o en las recetas. Nada se estima ni se cambia.</div> : (
+      {!activo ? <div className="an-nota">Con esta opción apagada, los márgenes solo usan los costos que ya cargaste en Menú y precios o en las recetas. Nada se estima ni se cambia.</div> : (
       <>
       {rent.ventaTotal <= 0 && <Vacio>Todavía no hay ventas en los últimos 30 días: cuando las haya, aquí verás qué parte de lo vendido tiene costo y qué productos quedan bajo el margen objetivo.</Vacio>}
       <div style={styles.cajaTotalCard}>
@@ -412,7 +411,7 @@ function Costos({ ventas, menu, persistMenu, insumos, config, persistConfig, aho
         <span style={styles.turnoEsperadoLabel}>{Math.round(rent.coberturaReal * 100)}% con costo real · {Math.round((rent.cobertura - rent.coberturaReal) * 100)}% estimado · {Math.round((1 - rent.cobertura) * 100)}% sin costo</span>
       </div>
       <Plegable estilo={caja} estiloTitulo={titulo} titulo="Costo estimado por categoría (% del precio)" resumen={`${categorias.length} categorías`}>
-      <div style={{ ...nota, marginBottom: 4 }}>El costo de cada producto se toma, en este orden: el que quedó en la venta, el de su receta (inventario), o el porcentaje estimado de su categoría. Si no hay ninguno, el producto no entra al margen: no se inventa.</div>
+      <div className="an-nota" style={{ marginBottom: 4 }}>El costo de cada producto se toma, en este orden: el que quedó en la venta, el de su receta (inventario), o el porcentaje estimado de su categoría. Si no hay ninguno, el producto no entra al margen: no se inventa.</div>
         <div style={{ maxHeight: 300, overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch" }}>
         {categorias.length === 0 ? <Vacio>Aún no hay categorías en el menú.</Vacio> : categorias.map((c) => (
           <div key={c} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "5px 0" }}>
@@ -425,28 +424,28 @@ function Costos({ ventas, menu, persistMenu, insumos, config, persistConfig, aho
         ))}
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-          <button style={boton} onClick={() => setBorrador(Object.fromEntries(Object.entries(sugerirPlantillaCostos(menu)).map(([k, v]) => [k, String(v)])))}>Usar valores sugeridos</button>
-          <button style={{ ...boton, background: "var(--seg-on-bg)", color: "var(--seg-on-fg)" }} onClick={guardar}>{guardado ? "Guardado ✓" : "Guardar"}</button>
+          <button className="an-boton" onClick={() => setBorrador(Object.fromEntries(Object.entries(sugerirPlantillaCostos(menu)).map(([k, v]) => [k, String(v)])))}>Usar valores sugeridos</button>
+          <button className="an-boton" style={{ background: "var(--seg-on-bg)", color: "var(--seg-on-fg)" }} onClick={guardar}>{guardado ? "Guardado ✓" : "Guardar"}</button>
         </div>
-        <div style={{ ...nota, color: C.suave, marginTop: 8 }}>Los valores sugeridos son referencias generales del sector (bebidas ~25%, postres y panadería ~30%, comidas ~33%). Ajústalos a tus costos reales; lo estimado se marca con “~”.</div>
+        <div className="an-nota suave" style={{ marginTop: 8 }}>Los valores sugeridos son referencias generales del sector (bebidas ~25%, postres y panadería ~30%, comidas ~33%). Ajústalos a tus costos reales; lo estimado se marca con “~”.</div>
       </Plegable>
 
-      <div style={{ ...titulo, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div className="an-titulo" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <span>Margen objetivo</span>
         <InfoTip titulo="¿Qué es el margen objetivo?">
           Es el porcentaje del precio de venta que quieres que te quede como ganancia después de pagar el costo del producto.
           <br /><br />Ejemplo: un producto que vendes a $10.000 y te cuesta $4.000 deja $6.000, es decir un margen de 60%. Si tu objetivo es 65%, la app te sugiere un precio más alto para llegar a él.
         </InfoTip>
       </div>
-      <div style={caja}>
-        <div style={nota}>¿Cuánto de cada venta quieres que sea ganancia?</div>
+      <div className="an-caja">
+        <div className="an-nota">¿Cuánto de cada venta quieres que sea ganancia?</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "10px 0 12px" }}>
           {[40, 50, 60, 65, 70, 80].map((v) => (
             <button key={v} style={{ ...styles.propinaPill, ...(objetivo === v ? styles.pillOn : {}) }} aria-pressed={objetivo === v} onClick={() => fijarObjetivo(v)}>{v}%</button>
           ))}
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 6 }}>
-          <span style={nota}>Otro valor</span>
+          <span className="an-nota">Otro valor</span>
           <div style={styles.stepper}>
             <button style={styles.stepBtn} aria-label="Bajar el objetivo 5 puntos" onClick={() => fijarObjetivo(objetivo - 5)}><Minus size={14} /></button>
             <span style={{ ...styles.stepVal, minWidth: 52 }}>{objetivo}%</span>
@@ -456,9 +455,9 @@ function Costos({ ventas, menu, persistMenu, insumos, config, persistConfig, aho
         <Linea a="Tu margen en los últimos 30 días" b={rent.margenPct != null ? `${Math.round(rent.margenPct)}%` : "—"}
           sub={rent.margenPct == null ? "Faltan costos para calcularlo" : rent.margenPct >= objetivo ? "Cumples el objetivo" : `Te faltan ${Math.round(objetivo - rent.margenPct)} puntos`}
           color={rent.margenPct != null ? (rent.margenPct >= objetivo ? C.verde : C.rojo) : undefined} />
-        {bajos.length === 0 ? <div style={{ ...nota, marginTop: 4 }}>Ningún producto con costo está por debajo del objetivo.</div> : (
+        {bajos.length === 0 ? <div className="an-nota" style={{ marginTop: 4 }}>Ningún producto con costo está por debajo del objetivo.</div> : (
           <>
-            <div style={{ ...nota, margin: "12px 0 2px", fontWeight: 600, color: C.texto }}>Productos por debajo del objetivo ({bajos.length})</div>
+            <div className="an-nota" style={{ margin: "12px 0 2px", fontWeight: 600, color: C.texto }}>Productos por debajo del objetivo ({bajos.length})</div>
             {bajos.map((p) => {
               const costoUnit = p.qty > 0 ? p.costo / p.qty : 0;
               const sug = precioSugerido(costoUnit, objetivo);
@@ -479,7 +478,7 @@ function Costos({ ventas, menu, persistMenu, insumos, config, persistConfig, aho
                       </div>
                     )}
                   </div>
-                  {costoUnit >= actual && actual > 0 && <div style={{ ...nota, marginTop: 6, color: C.rojo }}>El costo ({money(costoUnit)}) es mayor o igual al precio ({money(actual)}). Revisa que el costo sea por unidad vendida antes de cambiar el precio.</div>}
+                  {costoUnit >= actual && actual > 0 && <div className="an-nota rojo" style={{ marginTop: 6 }}>El costo ({money(costoUnit)}) es mayor o igual al precio ({money(actual)}). Revisa que el costo sea por unidad vendida antes de cambiar el precio.</div>}
                   {persistMenu && nuevo > actual && costoUnit < actual && !listo && (
                     <button style={{ ...styles.btnRestringido, minHeight: 40, marginTop: 8, justifyContent: "center", fontSize: 13, ...(confirmaId === p.id ? { background: "var(--chip-on-bg)", color: "var(--chip-on-fg)" } : {}) }}
                       onClick={() => {
@@ -500,15 +499,15 @@ function Costos({ ventas, menu, persistMenu, insumos, config, persistConfig, aho
 
       {rent.sinCosto.length > 0 && (
         <>
-          <div style={titulo}>Vendidos sin costo ({rent.sinCosto.length})</div>
-          <div style={caja}>{rent.sinCosto.slice(0, 12).map((p) => <Linea key={p.id} a={p.name} b={<>{p.cat || ""}{onEditarProducto ? " ›" : ""}</>} onClick={onEditarProducto ? () => onEditarProducto(p.id) : undefined} />)}
-            <div style={{ ...nota, color: C.suave, marginTop: 6 }}>Ponles costo en Menú y precios, arma su receta en inventario, o asigna un % a su categoría arriba.</div></div>
+          <div className="an-titulo">Vendidos sin costo ({rent.sinCosto.length})</div>
+          <div className="an-caja">{rent.sinCosto.slice(0, 12).map((p) => <Linea key={p.id} a={p.name} b={<>{p.cat || ""}{onEditarProducto ? " ›" : ""}</>} onClick={onEditarProducto ? () => onEditarProducto(p.id) : undefined} />)}
+            <div className="an-nota suave" style={{ marginTop: 6 }}>Ponles costo en Menú y precios, arma su receta en inventario, o asigna un % a su categoría arriba.</div></div>
         </>
       )}
 
-      <div style={titulo}>Alertas automáticas</div>
-      <div style={caja}>
-        <div style={{ ...nota, marginBottom: 8 }}>Avisan cuando algo se sale de lo habitual del negocio (mismo día de la semana y misma hora): ventas bajas, ticket bajo, cancelaciones y descuentos fuera de lo normal.</div>
+      <div className="an-titulo">Alertas automáticas</div>
+      <div className="an-caja">
+        <div className="an-nota" style={{ marginBottom: 8 }}>Avisan cuando algo se sale de lo habitual del negocio (mismo día de la semana y misma hora): ventas bajas, ticket bajo, cancelaciones y descuentos fuera de lo normal.</div>
         <Tabs valor={sensibilidad} onChange={(v) => persistConfig({ ...config, alertasSensibilidad: v })} opciones={[["apagada", "Apagadas"], ["baja", "Pocas"], ["normal", "Normal"], ["alta", "Muchas"]]} />
       </div>
       </>
@@ -533,13 +532,13 @@ export function Analisis({ turnos, equipo, mesas, onDetalle, cuentasVivas, order
       <CabeceraAdmin titulo="Análisis y reportes" onClose={onClose} />
       <div className="ancho ancho-admin" style={{ ...styles.menuScroll, paddingBottom: 40 }}>
         <Tabs valor={tab} onChange={setTab} opciones={[["reportes", "Reportes"], ["resumen", "Comparativo"], ["productos", "Productos"], ["perdidas", "Pérdidas"], ["semana", "Semana"], ["costos", "Costos"]]} />
-        {cargandoHistorial && !historialListo && <div style={{ ...nota, color: C.suave, marginBottom: 10 }}>Cargando los últimos 120 días…</div>}
-        {errorHistorial && <div style={{ ...nota, color: C.rojo, marginBottom: 10 }}>No se pudo cargar el historial: se muestran solo los últimos días. Revisa tu conexión y vuelve a entrar.</div>}
+        {cargandoHistorial && !historialListo && <div className="an-nota suave" style={{ marginBottom: 10 }}>Cargando los últimos 120 días…</div>}
+        {errorHistorial && <div className="an-nota rojo" style={{ marginBottom: 10 }}>No se pudo cargar el historial: se muestran solo los últimos días. Revisa tu conexión y vuelve a entrar.</div>}
         <Transicion clave={tab} indice={["reportes", "resumen", "productos", "perdidas", "semana", "costos"].indexOf(tab)}>
         {/* Si una pestaña falla al dibujarse, solo esa muestra el aviso; las pestañas y la cabecera siguen. key={tab}: al cambiar de pestaña se reinicia. */}
         <LimiteErrores key={tab} compacto origen={`analisis:${tab}`} texto="esta pestaña">
         {tab === "reportes" && (
-          <React.Suspense fallback={<div style={{ ...nota, padding: "14px 0" }}>Cargando reportes…</div>}>
+          <React.Suspense fallback={<div className="an-nota" style={{ padding: "14px 0" }}>Cargando reportes…</div>}>
             <ReportesView incrustado turnos={turnos} equipo={equipo} mesas={mesas} onVerProducto={onDetalle ? (id) => onDetalle({ tipo: "producto", id }) : undefined} onVerCategoria={onDetalle ? (cat) => onDetalle({ tipo: "categoria", cat }) : undefined} cuentas={cuentasVivas || []} orders={ordersVivos || []} menu={menu || []} insumos={insumos || []} usuarioActual={usuarioActual} onIr={onIr} config={config}
               cuentasParaHistorial={cuentasParaHistorial} ordersParaHistorial={ordersParaHistorial} historialCompleto={historialCompleto} cargarHistorialCompleto={cargarHistorialCompleto} />
           </React.Suspense>

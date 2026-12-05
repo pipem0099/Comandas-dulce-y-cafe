@@ -11,11 +11,14 @@ import { horaCorta, horasDesdeApertura } from "../horas.js";
 import { styles } from "../estilos.js";
 import { cuentaGranTotal, cuentaOrders, dateTimeLabel, tieneRol } from "../utilidades.js";
 import { ReportesExtra, SeccionR } from "./ReportesExtra.jsx";
+import { DetalleVentaHoja } from "../componentes/DetalleVentaHoja.jsx";
 import { PanelPropinas } from "./PanelPropinas.jsx";
-import { comparativaPeriodo } from "../analiticaReportes.js";
+import { comparativaPeriodo, limitesDeRango, ventasPorHora, ventasPorProducto, productosTop, ventasPorMesero, totalesDelRango } from "../analiticaReportes.js";
 import { prepararVentas, rentabilidad, rangosComparables, resumenPeriodo, comparar } from "../analitica.js";
 
 /* ---------------- Reportes ---------------- */
+
+const RANGOS = [["hoy", "Hoy"], ["semana", "7 días"], ["mes", "30 días"], ["mesActual", "Este mes"], ["mesPasado", "Mes pasado"]];
 
 export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, onVerCategoria, incrustado = false, cuentas: cuentasVivas, orders: ordersVivos, menu, insumos = [], usuarioActual, onIr, config, cuentasParaHistorial, ordersParaHistorial, historialCompleto, cargarHistorialCompleto }) {
   const [rango, setRango] = useState("hoy");
@@ -27,15 +30,7 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
   const esAdmin = tieneRol(usuarioActual, "admin");
 
   // Rangos: hoy · últimos 7 días · últimos 30 días · este mes (calendario) · mes pasado (calendario)
-  const limitesRango = () => {
-    const d = new Date();
-    if (rango === "hoy") { d.setHours(0, 0, 0, 0); return [d.getTime(), Infinity]; }
-    if (rango === "semana") { d.setDate(d.getDate() - 7); return [d.getTime(), Infinity]; }
-    if (rango === "mesActual") return [new Date(d.getFullYear(), d.getMonth(), 1).getTime(), Infinity];
-    if (rango === "mesPasado") return [new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime(), new Date(d.getFullYear(), d.getMonth(), 1).getTime()];
-    d.setDate(d.getDate() - 30); return [d.getTime(), Infinity];
-  };
-  const [desde, hasta] = limitesRango();
+  const [desde, hasta] = limitesDeRango(rango);
   const nombreMes = (fecha) => { const s = fecha.toLocaleDateString("es-CO", { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
   const etiquetaRango = rango === "hoy" ? "Hoy" : rango === "semana" ? "Últimos 7 días" : rango === "mes" ? "Últimos 30 días" : rango === "mesActual" ? nombreMes(new Date()) : nombreMes(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1));
   const fechaCorta = (ts) => new Date(ts).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
@@ -49,25 +44,18 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
     ? Math.round(ordenesConTiempo.reduce((s, o) => s + (o.listoTs - o.ts), 0) / ordenesConTiempo.length / 60000)
     : null;
 
-  const porHora = {};
-  pagadasRango.forEach((c) => { const h = new Date(c.pagadaTs).getHours(); porHora[h] = (porHora[h] || 0) + cuentaGranTotal(orders, c); });
+  const porHora = ventasPorHora(pagadasRango, orders);
   // Las barras empiezan a la hora en que abre el negocio y usan la hora local (4 p. m.), no 00:00–23:00.
   const dataHora = horasDesdeApertura(Array.from({ length: 24 }, (_, h) => porHora[h] || 0)).map((h) => ({ hora: horaCorta(h), total: porHora[h] || 0 }));
 
-  const productoMap = {};
-  let ventaProductos = 0;
-  pagadasRango.forEach((c) => cuentaOrders(orders, c.id).filter((o) => o.estado !== "cancelado").forEach((o) => o.items.forEach((it) => {
-    if (!productoMap[it.name]) productoMap[it.name] = { qty: 0, subtotal: 0 };
-    productoMap[it.name].qty += it.qty; productoMap[it.name].subtotal += it.qty * it.price;
-    ventaProductos += it.qty * it.price;
-  })));
+  const { mapa: productoMap, venta: ventaProductos } = ventasPorProducto(pagadasRango, orders);
   // Margen: el costo sale de la venta, de la receta o del % estimado por categoría (src/analitica.js). Lo que no tiene
   // costo NO se cuenta como costo 0 (inventaba margen) y los descuentos se restan del margen.
   const rentab = rentabilidad(prepararVentas(pagadasRango, orders), menu, { insumos, plantilla: (config && config.margenActivo && config.plantillaCostos) || {} });
   const huboCostosCargados = rentab.ventaConCosto > 0;
   const costoProductos = rentab.ventaConCosto - rentab.margenTotal;
   const productoPorNombre = Object.fromEntries((menu || []).map((m) => [m.name, m]));
-  const topProductos = Object.entries(productoMap).sort((a, b) => b[1].qty - a[1].qty).slice(0, 5);
+  const topProductos = productosTop(productoMap, 5);
   const margenRango = rentab.margenTotal;
   const margenPct = rentab.margenPct !== null ? Math.round(rentab.margenPct) : 0;
   const aprox = rentab.hayEstimado ? "~" : "";
@@ -81,22 +69,12 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
     cmpInfo = { ...comparar(resumenPeriodo(todas, rc.A), resumenPeriodo(todas, rc.B)), etiqueta: rc.etiqueta };
   }
 
-  const totalRango = pagadasRango.reduce((s, c) => s + cuentaGranTotal(orders, c), 0);
-  const propinasRango = pagadasRango.reduce((s, c) => s + ((c.propina && c.propina.monto) || 0), 0);
-  const descuentosRango = pagadasRango.reduce((s, c) => s + ((c.descuento && c.descuento.monto) || 0), 0);
-  const cuentaBrutaRango = totalRango + descuentosRango - propinasRango;
+  const { total: totalRango, propinas: propinasRango, descuentos: descuentosRango, bruto: cuentaBrutaRango } = totalesDelRango(pagadasRango, orders);
   const canceladasRango = cuentas.filter((c) => c.estado === "cancelada" && (c.montoCancelado || 0) > 0 && c.canceladaTs >= desde && c.canceladaTs < hasta);
   const totalCanceladoRango = canceladasRango.reduce((s, c) => s + (c.montoCancelado || 0), 0);
 
-  const meseroMap = {};
-  pagadasRango.forEach((c) => {
-    const nombre = c.mesero || "Sin asignar";
-    if (!meseroMap[nombre]) meseroMap[nombre] = { cuentas: 0, total: 0, propinas: 0 };
-    meseroMap[nombre].cuentas += 1;
-    meseroMap[nombre].total += cuentaGranTotal(orders, c);
-    meseroMap[nombre].propinas += (c.propina && c.propina.monto) || 0;
-  });
-  const meserosOrdenados = Object.entries(meseroMap).sort((a, b) => b[1].total - a[1].total);
+  const meserosOrdenados = ventasPorMesero(pagadasRango, orders);
+  const [detalleVenta, setDetalleVenta] = useState(null);   // { cat } o { nombre }: categoría o producto abierto en una hoja (no saca de la pantalla)
   const propinasRef = useRef(null);   // lo que muestra el panel de propinas (para el reporte impreso)
 
   const imprimirReporte = () => imprimir(
@@ -108,11 +86,9 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
   return (
     <div className={incrustado ? undefined : "ancho ancho-admin"} style={incrustado ? undefined : styles.menuScroll}>
       <FilaTabs className="no-imprimir" style={{ ...styles.cajaTabSwitch, padding: "0 0 12px" }}>
-        <button style={{ ...styles.cajaTabBtn, ...(rango === "hoy" ? styles.cajaTabBtnActive : {}) }} aria-current={rango === "hoy" ? "true" : undefined} onClick={() => setRango("hoy")}>Hoy</button>
-        <button style={{ ...styles.cajaTabBtn, ...(rango === "semana" ? styles.cajaTabBtnActive : {}) }} aria-current={rango === "semana" ? "true" : undefined} onClick={() => setRango("semana")}>7 días</button>
-        <button style={{ ...styles.cajaTabBtn, ...(rango === "mes" ? styles.cajaTabBtnActive : {}) }} aria-current={rango === "mes" ? "true" : undefined} onClick={() => setRango("mes")}>30 días</button>
-        <button style={{ ...styles.cajaTabBtn, ...(rango === "mesActual" ? styles.cajaTabBtnActive : {}) }} aria-current={rango === "mesActual" ? "true" : undefined} onClick={() => setRango("mesActual")}>Este mes</button>
-        <button style={{ ...styles.cajaTabBtn, ...(rango === "mesPasado" ? styles.cajaTabBtnActive : {}) }} aria-current={rango === "mesPasado" ? "true" : undefined} onClick={() => setRango("mesPasado")}>Mes pasado</button>
+        {RANGOS.map(([id, texto]) => (
+          <button key={id} style={{ ...styles.cajaTabBtn, ...(rango === id ? styles.cajaTabBtnActive : {}) }} aria-current={rango === id ? "true" : undefined} onClick={() => setRango(id)}>{texto}</button>
+        ))}
         {esAdmin && <button data-atajo="imprimir" style={styles.exportLink} onClick={imprimirReporte}><Printer size={15} />Imprimir</button>}
       </FilaTabs>
 
@@ -134,9 +110,9 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
         )}
       </div>
       {esAdmin && !huboCostosCargados && ventaProductos > 0 && (
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", marginBottom: 14, background: "var(--c-fffdf8-b)", border: "1px solid var(--c-e4dfce-o)", borderRadius: 16 }}>
-          <div style={{ flex: 1, fontSize: 13, lineHeight: 1.45, color: "var(--c-5c5648-t)" }}>Agrégale costo a tus productos para ver aquí el margen de este período.</div>
-          {onIr && <button style={{ flexShrink: 0, padding: "9px 14px", borderRadius: 12, border: "1px solid var(--c-d9cfae-o)", background: "var(--c-ede7d8-b)", color: "var(--c-242019-t)", fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => onIr("menu")}>Ir a Menú</button>}
+        <div className="rep-sin-costo">
+          <div className="rep-sin-costo-texto">Agrégale costo a tus productos para ver aquí el margen de este período.</div>
+          {onIr && <button className="rep-sin-costo-btn" onClick={() => onIr("menu")}>Ir a Menú</button>}
         </div>
       )}
 
@@ -188,7 +164,10 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
       )}
 
       <div key={rango} className="tab-anim">
-      <div style={styles.catLabel}>VENTAS POR HORA</div>
+      {(() => {
+        const grafico = (
+          <>
+      <div style={{ ...styles.catLabel, marginTop: 18 }}>VENTAS POR HORA</div>
       <div style={styles.chartBox}>
         {dataHora.length === 0 || totalRango === 0 ? (
           <div style={styles.cajaEmptyText}>Sin ventas en este rango todavía.</div>
@@ -214,21 +193,24 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
           </div>
         )}
       </div>
-
-      <SeccionR inicialAbierto titulo="TOP 5 PRODUCTOS" resumen={topProductos.length ? `${topProductos[0][0]} · ${topProductos[0][1].qty} ${topProductos[0][1].qty === 1 ? "vendido" : "vendidos"}` : undefined}>
+          </>
+        );
+        const top5 = (
+          <>
+      <SeccionR inicialAbierto titulo="TOP 5 PRODUCTOS" nota="Toca un producto para ver cuánto se vendió." resumen={topProductos.length ? `${topProductos[0][0]} · ${topProductos[0][1].qty} ${topProductos[0][1].qty === 1 ? "vendido" : "vendidos"}` : undefined}>
         {topProductos.length === 0 ? (
           <div style={styles.cajaEmptyText}>Sin datos todavía.</div>
         ) : (
           topProductos.map(([name, p], i) => (
-            <FilaDato key={name} nombre={name} detalle={`${p.qty} ${p.qty === 1 ? "vendido" : "vendidos"}`} valor={`${money(p.subtotal)}${onVerProducto && productoPorNombre[name] ? " ›" : ""}`} ultima={i === topProductos.length - 1}
-              onClick={onVerProducto && productoPorNombre[name] ? () => onVerProducto(productoPorNombre[name].id) : undefined} />
+            <FilaDato key={name} nombre={name} detalle={`${p.qty} ${p.qty === 1 ? "vendido" : "vendidos"}`} valor={`${money(p.subtotal)} ›`} ultima={i === topProductos.length - 1}
+              onClick={() => setDetalleVenta({ nombre: name })} />
           ))
         )}
       </SeccionR>
-
-      <ReportesExtra rango={rango} pagadas={pagadasRango} orders={orders} menu={menu} cuentasBase={cuentas} ordersBase={orders}
-        historialListo={!necesitaHistorial || !!historialCompleto} onVerDia={onVerDia} onVerCategoria={onVerCategoria} mesas={mesas} config={config} usuarioActual={usuarioActual} />
-
+          </>
+        );
+        const meseros = (
+          <>
       <SeccionR titulo="VENTAS POR MESERO" resumen={meserosOrdenados.length ? `${meserosOrdenados.length} ${meserosOrdenados.length === 1 ? "mesero" : "meseros"} · ${money(meserosOrdenados.reduce((t, [, d]) => t + d.total, 0))}` : undefined}>
         {meserosOrdenados.length === 0 ? (
           <div style={styles.cajaEmptyText}>Sin datos todavía.</div>
@@ -238,7 +220,21 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
           ))
         )}
       </SeccionR>
+          </>
+        );
+        return (
+          <ReportesExtra rango={rango} pagadas={pagadasRango} orders={orders} menu={menu} cuentasBase={cuentas} ordersBase={orders}
+            historialListo={!necesitaHistorial || !!historialCompleto} onVerDia={onVerDia} onAbrirCategoria={(cat) => setDetalleVenta({ cat })} mesas={mesas} config={config} usuarioActual={usuarioActual}
+            grafico={grafico} top5={top5} meseros={meseros} />
+        );
+      })()}
       </div>
+      {detalleVenta && (
+        <DetalleVentaHoja filtro={detalleVenta} pagadas={pagadasRango} orders={orders} menu={menu} etiquetaPeriodo={etiquetaRango} onCerrar={() => setDetalleVenta(null)}
+          onIrMenu={detalleVenta.cat !== undefined
+            ? (onVerCategoria && detalleVenta.cat !== "Sin categoría" ? () => onVerCategoria(detalleVenta.cat) : undefined)
+            : (onVerProducto && productoPorNombre[detalleVenta.nombre] ? () => onVerProducto(productoPorNombre[detalleVenta.nombre].id) : undefined)} />
+      )}
     </div>
   );
 }

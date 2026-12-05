@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
 import {
   Plus, Minus, Check, Receipt, Ban, AlertTriangle, Lock, Wallet,
   Users, Gift, Phone, MapPin, Shuffle, HandCoins, ChevronDown, Clock,
 } from "lucide-react";
-import { itemNombre, TIPO_META, esExterna, uid, money } from "../logica.js";
+import { TIPO_META, esExterna, uid, money } from "../logica.js";
 import { avisar } from "../avisos.jsx";
 import { mostrarComprobante } from "../comprobante.jsx";
 import { registrarAuditoria, actualizarCuenta } from "../firebase.js";
@@ -13,7 +12,10 @@ import { aplicarPagos, deshacerPagos, deshacerCancelacionDe } from "../cobros.js
 import { MODOS_PROPINA, MODO_PROPINA_META, propinaPersona, resumenPropina, personasPorProducto, limitarPagadores } from "../propinaSplit.js";
 import { clienteValido } from "../deudas.js";
 import { registrarPendiente } from "../deudasOps.js";
-import { Hoja } from "../componentes/Hoja.jsx";
+import { RondasCuenta } from "./cuenta/RondasCuenta.jsx";
+import { PagosRegistrados } from "./cuenta/PagosRegistrados.jsx";
+import { HojaSaldoPendiente } from "./cuenta/HojaSaldoPendiente.jsx";
+import { CancelarCuentaCaja } from "./cuenta/CancelarCuentaCaja.jsx";
 import { DatosFactura } from "../componentes/DatosFactura.jsx";
 import { etiquetaDocumento } from "../facturacion/datosFiscales.js";
 
@@ -25,7 +27,7 @@ const confirmarConEnter = () => {
 import { CampoMonto, MetodoPills, Chevron, FilaDato, Despliegue, Segmentado } from "../componentes/Comunes.jsx";
 import { METODO_META, PROPINA_OPCIONES } from "../constantes.js";
 import { styles } from "../estilos.js";
-import { conProgreso, cuentaGranTotal, cuentaItemCount, cuentaOrders, cuentaSubtotal, dateTimeLabel, itemsAgregados, mesaNombre, orderTotal, pagosDe, pagosTotal, qtyAsignadaPorProducto, tieneRol, timeLabel } from "../utilidades.js";
+import { conProgreso, cuentaGranTotal, cuentaItemCount, cuentaOrders, cuentaSubtotal, dateTimeLabel, itemsAgregados, mesaNombre, pagosDe, pagosTotal, qtyAsignadaPorProducto, tieneRol, timeLabel } from "../utilidades.js";
 
 // Detalle de la cuenta junto a la lista (tablet/escritorio): angosto como un recibo. Arriba se desplaza lo que se consumió;
 // abajo queda fijo todo lo del cobro (subtotal, propina, total y botones), así nunca hay que bajar para cobrar.
@@ -419,9 +421,9 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
             })}
           </div>
         )}
-        <div style={styles.mixtoSaldo}><span>Falta por cobrar</span><b style={{ fontFamily: "var(--font-display)", fontSize: 22 }}>{money(falta)}</b></div>
+        <div style={styles.mixtoSaldo}><span>Falta por cobrar</span><b className="cu-monto-grande">{money(falta)}</b></div>
         <CampoMonto placeholder={`¿Cuánto paga con este método? (falta ${money(falta)})`} value={montoAbono} onChange={setMontoAbono} onEnter={confirmarConEnter} />
-        <div style={{ display: "flex", gap: 6 }}>
+        <div className="cu-fila6">
           <button style={{ ...styles.propinaPill, ...(montoSel === falta ? styles.pillOn : {}) }} onClick={() => setMontoAbono(String(falta))}>Todo lo que falta</button>
           <button style={styles.propinaPill} onClick={() => setMontoAbono(String(Math.round(falta / 2)))}>La mitad</button>
         </div>
@@ -469,7 +471,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
             <span style={styles.saldoEt}>SALDO PENDIENTE</span>
             <span style={styles.saldoMonto}>{money(restante)}</span>
             <div style={styles.saldoFila}><span>Total de la cuenta</span><b>{money(total)}</b></div>
-            {cobrado > 0 && <div style={styles.saldoFila}><span>Ya cobrado</span><b style={{ color: "var(--pago-ok)" }}>{money(cobrado)}</b></div>}
+            {cobrado > 0 && <div style={styles.saldoFila}><span>Ya cobrado</span><b className="cu-ok">{money(cobrado)}</b></div>}
           </div>
           {esExterna(cuenta) && cuenta.cliente && (cuenta.cliente.telefono || cuenta.cliente.direccion) && (
             <div style={styles.extInfoCaja}>
@@ -478,26 +480,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
             </div>
           )}
           {/* Cada pedido es una ronda, en su propia tarjeta */}
-          <div style={styles.rondasBox}>
-            {ords.slice().sort((a, b) => a.ts - b.ts).map((o, idx) => (
-              <div key={o.id} style={styles.rondaCard}>
-                <div style={styles.rondaHead}>
-                  <span style={styles.rondaTitulo}>Ronda {idx + 1}</span>
-                  <span style={styles.rondaMeta}>{timeLabel(o.ts)}{cuenta.mesero ? ` · ${cuenta.mesero}` : ""}</span>
-                  <span style={{ flex: 1 }} />
-                  <span style={styles.rondaTotal}>{money(orderTotal(o))}</span>
-                </div>
-                {o.items.map((it, i) => (
-                  <div key={i} style={styles.rondaItem}>
-                    <span style={styles.rondaQty}>{it.qty}×</span>
-                    <span style={{ flex: 1, minWidth: 0 }}>{itemNombre(it)}{it.nota ? <span style={styles.rondaNota}> “{it.nota}”</span> : null}</span>
-                    <span style={styles.rondaPrecio}>{money((it.price || 0) * it.qty)}</span>
-                  </div>
-                ))}
-                {o.nota && <div style={styles.rondaNota}>Nota: {o.nota}</div>}
-              </div>
-            ))}
-          </div>
+          <RondasCuenta ords={ords} cuenta={cuenta} />
 
           {!esExterna(cuenta) && (
             <div style={styles.subtotalRow}>
@@ -509,27 +492,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
               </div>
             </div>
           )}
-          {pagos.length > 0 && (
-            <div style={styles.pagosRegistradosBox}>
-              <div style={styles.pagosRegistradosLabel}>PAGOS REGISTRADOS</div>
-              {pagos.map((p) => {
-                const meta = METODO_META[p.metodoPago]; const Icon = meta.icon;
-                return (
-                  <div key={p.id} style={styles.pagoRow}>
-                    <span style={styles.pagoIcono}><Icon size={14} color="var(--pago-ok)" /></span>
-                    <div style={styles.pagoRowMid}>
-                      <span style={styles.pagoRowEtiqueta}>{p.etiqueta || "Cuenta completa"}</span>
-                      {p.tipo === "por_producto" && (p.items || []).length > 0 && <span style={styles.pagoRowItems}>{p.items.map((it) => `${it.qty}× ${it.name}`).join(", ")}</span>}
-                      <span style={styles.pagoRowTime}>{timeLabel(p.ts)} · {meta.label}{p.procesadoPor ? ` · cobró ${p.procesadoPor}` : ""}</span>
-                      {p.propinaMonto > 0 && <span style={styles.pagoRowItems}>Incluye {money(p.propinaMonto)} de propina{cuenta.propinaModo ? ` (${MODO_PROPINA_META[cuenta.propinaModo] ? MODO_PROPINA_META[cuenta.propinaModo].label.toLowerCase() : cuenta.propinaModo})` : ""}</span>}
-                      {p.propinaVuelta > 0 && <span style={styles.pagoRowItems}>Incluye {money(p.propinaVuelta)} de propina (la vuelta)</span>}
-                    </div>
-                    <span style={styles.pagoRowMonto}>{money(p.monto)}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <PagosRegistrados pagos={pagos} cuenta={cuenta} />
 
           </div>
           <div className={modoPanel ? "cobro-col" : undefined} style={modoPanel ? (doble ? panelDoble.pie : panelCobro.pie) : { display: "contents" }}>
@@ -540,12 +503,10 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
             <div style={styles.subtotalRow}><span>Domicilio</span><span>+{money(cuenta.costoEnvio)}</span></div>
           )}
           {cuenta.descuento && (
+            /* Solo lo esencial al cobrar: el motivo y quién lo aplicó quedan guardados y salen en los reportes. Quitarlo se hace dentro de «Propina y descuento». */
             <div style={styles.subtotalRow}>
-              <span>
-                Descuento {cuenta.descuento.pct != null ? `${cuenta.descuento.pct}% ` : ""}({cuenta.descuento.motivo}{cuenta.descuento.aplicadoPor ? ` · ${cuenta.descuento.aplicadoPor}` : ""})
-                {esAdmin && <button type="button" onClick={quitarDescuento} aria-label="Quitar descuento" style={{ display: "inline-flex", alignItems: "center", gap: 4, marginLeft: 8, minHeight: 26, padding: "0 10px", borderRadius: 999, border: "1px solid var(--btn2-line)", background: "var(--btn2-bg)", color: "var(--btn2-fg)", fontSize: 12, fontWeight: 600, cursor: "pointer", verticalAlign: "middle" }}>✕ Quitar</button>}
-              </span>
-              <span style={{ color: "var(--c-c1442d-t)" }}>−{money(cuenta.descuento.monto)}</span>
+              <span>Descuento{cuenta.descuento.pct != null ? ` ${cuenta.descuento.pct}%` : ""}</span>
+              <span style={{ color: "var(--c-c1442d-t)", whiteSpace: "nowrap" }}>−{money(cuenta.descuento.monto)}</span>
             </div>
           )}
           {cuenta.propina && (
@@ -569,7 +530,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                 <div style={styles.ajustesBox}>
                 {!cuenta.descuento && (
                   !esAdmin ? (
-                    <button style={{ ...styles.btnRestringido, opacity: 0.55, cursor: "not-allowed" }} disabled title="Solo un administrador puede aplicar descuentos o cortesías"><Gift size={16} /> <span style={{ flex: 1, textAlign: "left" }}>Aplicar descuento o cortesía</span><Lock size={13} color="var(--btn2-mute)" aria-label="Solo administrador" /></button>
+                    <button style={{ ...styles.btnRestringido, opacity: 0.55, cursor: "not-allowed" }} disabled title="Solo un administrador puede aplicar descuentos o cortesías"><Gift size={16} /> <span className="cu-btn-texto">Aplicar descuento o cortesía</span><Lock size={13} color="var(--btn2-mute)" aria-label="Solo administrador" /></button>
                   ) : mostrarDescuento ? (
                     <div style={styles.descuentoBox}>
                       <Segmentado ariaLabel="Tipo de descuento" style={{ marginBottom: 8 }}>
@@ -578,33 +539,40 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                       </Segmentado>
                       {descModo === "pct" ? (
                         <>
-                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+                          <div className="cu-fila6 envuelve" style={{ marginBottom: 6 }}>
                             {[5, 10, 15, 20, 50, 100].map((v) => (
                               <button key={v} type="button" className="toque44" style={{ ...styles.cancelEditBtn, flex: "0 0 auto", padding: "0 12px", ...(String(descPct) === String(v) ? { background: "var(--chip-on-bg)", color: "var(--chip-on-fg)" } : null) }} onClick={() => setDescPct(String(v))}>{v}%</button>
                             ))}
                           </div>
                           <input style={styles.editInput} inputMode="decimal" placeholder="Otro porcentaje (ej: 12,5)" value={descPct} onChange={(e) => setDescPct(e.target.value.replace(/[^\d.,]/g, "").slice(0, 5))} />
                           {parseFloat(String(descPct).replace(",", ".")) > 0 && (
-                            <div style={{ fontSize: 12.5, color: "var(--c-5c5648-t)", marginTop: 6 }}>Descuenta {money(Math.min(subtotal, Math.round((subtotal * Math.min(100, parseFloat(String(descPct).replace(",", ".")))) / 100)))} de {money(subtotal)}</div>
+                            <div className="cu-nota-descuento">Descuenta {money(Math.min(subtotal, Math.round((subtotal * Math.min(100, parseFloat(String(descPct).replace(",", ".")))) / 100)))} de {money(subtotal)}</div>
                           )}
                         </>
                       ) : (
                         <CampoMonto placeholder="Monto del descuento" value={descMonto} onChange={setDescMonto} />
                       )}
                       <input style={{ ...styles.editInput, marginTop: 6 }} placeholder="Motivo (ej: cortesía, cliente frecuente)" value={descMotivo} onChange={(e) => setDescMotivo(e.target.value)} />
-                      <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+                      <div className="cu-fila8" style={{ marginTop: 6 }}>
                         <button style={styles.cancelEditBtn} onClick={() => setMostrarDescuento(false)}>Cancelar</button>
                         <button style={{ ...styles.sendBtn, flex: 1 }} onClick={aplicarDescuento}><Gift size={14} /> Aplicar</button>
                       </div>
                     </div>
                   ) : (
-                    <button style={styles.btnRestringido} onClick={() => setMostrarDescuento(true)}><Gift size={16} /> <span style={{ flex: 1, textAlign: "left" }}>Aplicar descuento o cortesía</span><Lock size={13} color="var(--btn2-mute)" aria-label="Acción limitada por rol" /></button>
+                    <button style={styles.btnRestringido} onClick={() => setMostrarDescuento(true)}><Gift size={16} /> <span className="cu-btn-texto">Aplicar descuento o cortesía</span><Lock size={13} color="var(--btn2-mute)" aria-label="Acción limitada por rol" /></button>
                   )
+                )}
+                {cuenta.descuento && !mostrarDescuento && (
+                  <div style={{ ...styles.btnRestringido, cursor: "default" }}>
+                    <Gift size={16} /> <span className="cu-btn-texto">Descuento{cuenta.descuento.pct != null ? ` ${cuenta.descuento.pct}%` : ""}</span>
+                    <span className="cu-btn-valor">−{money(cuenta.descuento.monto)}</span>
+                    {esAdmin && <button type="button" onClick={quitarDescuento} aria-label="Quitar descuento" className="toque44" style={{ marginLeft: 8, minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid var(--btn2-line)", background: "var(--btn2-bg)", color: "var(--c-c1442d-t)", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Quitar</button>}
+                  </div>
                 )}
                 {cuenta.propina && !editandoPropina && !mostrarDescuento && (
                   <button style={styles.btnRestringido} onClick={() => setEditandoPropina(true)}>
-                    <HandCoins size={16} /> <span style={{ flex: 1, textAlign: "left" }}>Cambiar propina</span>
-                    <span style={{ color: "var(--btn2-mute)", fontWeight: 500, fontSize: 13 }}>{cuenta.propina.pct != null ? `${cuenta.propina.pct}%` : "Monto propio"} · {money(cuenta.propina.monto)}</span>
+                    <HandCoins size={16} /> <span className="cu-btn-texto">Cambiar propina</span>
+                    <span className="cu-btn-valor">{cuenta.propina.pct != null ? `${cuenta.propina.pct}%` : "Monto propio"} · {money(cuenta.propina.monto)}</span>
                   </button>
                 )}
                 {(!cuenta.propina || editandoPropina) && !mostrarDescuento && (
@@ -625,7 +593,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
           )}
 
           <div style={{ ...styles.subtotalRow, ...styles.subtotalRowFinal }}><span>Total a cobrar</span><span>{money(total)}</span></div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div className="cu-fila8 envuelve">
             <button data-atajo="imprimir" style={styles.cuentaClienteBtn} onClick={() => mostrarComprobante({ tipo: "cuenta", cuenta, orders })}><Receipt size={14} /> Cuenta para el cliente</button>
             <button style={styles.cuentaClienteBtn} onClick={() => setVerFactura(true)}><Receipt size={14} /> {cuenta.datosFiscales ? `Factura: ${etiquetaDocumento(cuenta.datosFiscales) || "datos"}` : "Datos para factura"}</button>
           </div>
@@ -635,7 +603,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
             <div style={styles.cerrarVaciaBox}>
               <span style={styles.closeConfirmText}>Esta mesa no tiene nada que cobrar (sin pedidos, o se le quitó todo).</span>
               {confirmCancelarCuenta ? (
-                <div style={{ display: "flex", gap: 8 }}>
+                <div className="cu-fila8">
                   <span style={styles.confirmText}>¿Cerrar la mesa sin cobro?</span>
                   <button style={styles.confirmYes} onClick={cancelarCuenta}>Sí</button>
                   <button style={styles.confirmNo} onClick={() => setConfirmCancelarCuenta(false)}>No</button>
@@ -654,7 +622,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
             <div style={styles.cobroBox}>
               {!effectiveModo ? (
                 <>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "var(--c-242019-t)", margin: "2px 0 -2px" }}>¿Cómo quieren pagar?</div>
+                  <div className="cu-pregunta">¿Cómo quieren pagar?</div>
                   <div style={styles.modoGrid}>
                     <button style={styles.modoChoiceBtn} onClick={() => setModoLocal("unico")}><Wallet size={16} /> Pago único</button>
                     <button style={styles.modoChoiceBtn} onClick={() => setModoLocal("mixto")}><Shuffle size={16} /> Pago mixto</button>
@@ -667,7 +635,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                   <div style={styles.closeConfirmText}>Cobrar {money(total)}. Elige el método de pago:</div>
                   <MetodoPills selected={metodoSel} onSelect={seleccionarMetodo} />
                   {renderVueltos(total)}
-                  <div style={{ display: "flex", gap: 8 }}>
+                  <div className="cu-fila8">
                     <button style={styles.cancelEditBtn} onClick={() => setModoLocal(null)}>Volver</button>
                     <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel ? 1 : 0.4 }} disabled={!metodoSel} data-confirmar="1" data-atajo="confirmar" onClick={confirmarUnico}><Lock size={15} /> Confirmar cobro</button>
                   </div>
@@ -676,18 +644,18 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                 <>
                   <div style={styles.mixtoSaldo}>
                     <span>Saldo pendiente</span>
-                    <b style={{ fontFamily: "var(--font-display)", fontSize: 22 }}>{money(restante)}</b>
+                    <b className="cu-monto-grande">{money(restante)}</b>
                   </div>
                   {cobrado > 0 && <div style={styles.closeConfirmText}>Ya se pagó {money(cobrado)} de {money(total)}.</div>}
                   <div style={styles.closeConfirmText}>¿Cuánto paga con este método?</div>
                   <CampoMonto placeholder={`Monto de este pago (saldo ${money(restante)})`} value={montoMixto} onChange={setMontoMixto} onEnter={confirmarConEnter} />
-                  <div style={{ display: "flex", gap: 6 }}>
+                  <div className="cu-fila6">
                     <button style={{ ...styles.propinaPill, ...(esTodo ? styles.pillOn : {}) }} onClick={() => setMontoMixto(esTodo ? "" : String(restante))}>Todo el saldo</button>
                     <button style={{ ...styles.propinaPill, ...(esMitad ? styles.pillOn : {}) }} onClick={() => setMontoMixto(esMitad ? "" : String(Math.round(restante / 2)))}>La mitad</button>
                   </div>
                   <MetodoPills selected={metodoSel} onSelect={seleccionarMetodo} />
                   {renderVueltos(montoEste)}
-                  <div style={{ display: "flex", gap: 8 }}>
+                  <div className="cu-fila8">
                     {pagos.length === 0 && <button style={styles.cancelEditBtn} onClick={() => setModoLocal(null)}>Volver</button>}
                     <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel && montoEste > 0 ? 1 : 0.4 }} disabled={!metodoSel || montoEste <= 0} data-confirmar="1" data-atajo="confirmar" onClick={confirmarMixto}>
                       <Check size={15} /> {montoEste <= 0 ? "Elige o escribe un monto" : `${montoEste >= restante ? "Registrar pago final" : "Registrar pago parcial"} — ${money(montoEste)}`}
@@ -715,7 +683,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                       <div style={styles.closeConfirmText}>Parte {parteActual} de {numPartes} — {money(montoParteActual)}. Método de pago:</div>
                       <MetodoPills selected={metodoSel} onSelect={seleccionarMetodo} />
                       {renderVueltos(montoParteActual)}
-                      <div style={{ display: "flex", gap: 8 }}>
+                      <div className="cu-fila8">
                         {partesRegistradas === 0 && <button style={styles.cancelEditBtn} onClick={() => setModoLocal(null)}>Volver</button>}
                         <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel ? 1 : 0.4 }} disabled={!metodoSel} data-confirmar="1" data-atajo="confirmar" onClick={confirmarParte}><Check size={15} /> Registrar parte {parteActual}</button>
                       </div>
@@ -788,7 +756,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                     <>
                       <MetodoPills selected={metodoSel} onSelect={seleccionarMetodo} />
                       {renderVueltos(totalCart)}
-                      <div style={{ display: "flex", gap: 8 }}>
+                      <div className="cu-fila8">
                         {pagos.length === 0 && <button style={styles.cancelEditBtn} onClick={() => setModoLocal(null)}>Volver</button>}
                         <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel && cartMonto > 0 ? 1 : 0.4 }} disabled={!metodoSel || cartMonto === 0} data-confirmar="1" data-atajo="confirmar" onClick={confirmarProducto}><Check size={15} /> Registrar pago — {money(totalCart)}</button>
                       </div>
@@ -810,60 +778,11 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
               <Clock size={16} /> Dejar como saldo pendiente — {money(restante)}
             </button>
           )}
-          {verPendiente && createPortal(
-            <Hoja onCerrar={cerrarPendiente} ancho={460} gap={12} label="Dejar como saldo pendiente">
-              {({ cerrar: cerrarHoja }) => (
-                <>
-                  <div style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 700, color: "var(--c-242019-t)" }}>Dejar saldo pendiente</div>
-                  <div style={{ fontSize: 13.5, color: "var(--c-5c5648-t)", lineHeight: 1.5 }}>
-                    {mesaNombre(mesas, cuenta.mesa)} se libera ahora. Lo que falta queda a nombre del cliente y cualquier cajero podrá cobrarlo cuando vuelva.
-                  </div>
-                  <div style={styles.saldoCard}>
-                    <span style={styles.saldoEt}>SALDO QUE QUEDA PENDIENTE</span>
-                    <span style={styles.saldoMonto}>{money(restante)}</span>
-                    {cobrado > 0 && <div style={styles.saldoFila}><span>Ya cobrado</span><b style={{ color: "var(--pago-ok)" }}>{money(cobrado)}</b></div>}
-                  </div>
-                  <input autoFocus style={styles.editInput} placeholder="Nombre del cliente" maxLength={80} value={cliNombre} onChange={(e) => setCliNombre(e.target.value)} />
-                  <input style={styles.editInput} placeholder="Teléfono" type="tel" inputMode="tel" maxLength={30} value={cliTelefono} onChange={(e) => setCliTelefono(e.target.value)} />
-                  <input style={styles.editInput} placeholder="Cédula o documento (opcional)" maxLength={30} value={cliDoc} onChange={(e) => setCliDoc(e.target.value)} />
-                  <input style={styles.editInput} placeholder="Nota (opcional, ej. “vuelve el viernes”)" maxLength={300} value={cliNota} onChange={(e) => setCliNota(e.target.value)} />
-                  {!clienteListo && <div style={styles.closeConfirmText}>Escribe al menos un nombre, un teléfono o un documento para poder cobrarle después.</div>}
-                  <button style={{ ...styles.sendBtn, opacity: clienteListo && !guardandoPendiente ? 1 : 0.4 }} disabled={!clienteListo || guardandoPendiente} onClick={confirmarPendiente}>
-                    <Clock size={15} /> {guardandoPendiente ? "Guardando…" : "Confirmar y liberar mesa"}
-                  </button>
-                  <button style={styles.cancelEditBtn} onClick={cerrarHoja}>Cancelar</button>
-                </>
-              )}
-            </Hoja>,
-            document.body
-          )}
+          <HojaSaldoPendiente abierta={verPendiente} onCerrar={cerrarPendiente} mesas={mesas} cuenta={cuenta} restante={restante} cobrado={cobrado} clienteListo={clienteListo} guardando={guardandoPendiente} onConfirmar={confirmarPendiente}
+            cliente={{ nombre: cliNombre, telefono: cliTelefono, doc: cliDoc, nota: cliNota }}
+            onCliente={(campo, v) => ({ nombre: setCliNombre, telefono: setCliTelefono, doc: setCliDoc, nota: setCliNota })[campo](v)} />
 
-          {esAdmin && total > 0 && (
-            <div style={styles.cancelarCuentaBox}>
-              {confirmCancelarCuenta ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  <span style={styles.closeConfirmText}>
-                    Vas a cancelar {money(total)} de esta mesa <b>sin registrar ningún cobro</b>. Esto queda guardado con tu nombre en el historial. Escribe el motivo (obligatorio):
-                  </span>
-                  <input
-                    autoFocus style={styles.editInput} placeholder="Ej: cliente se fue sin pagar, error al abrir la mesa…"
-                    value={motivoCancelacion} onChange={(e) => setMotivoCancelacion(e.target.value)}
-                  />
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button style={styles.cancelEditBtn} onClick={() => { setConfirmCancelarCuenta(false); setMotivoCancelacion(""); }}>Volver</button>
-                    <button
-                      style={{ ...styles.sendBtn, flex: 1, background: "var(--danger-solid)", opacity: motivoCancelacion.trim() ? 1 : 0.4 }}
-                      disabled={!motivoCancelacion.trim()} onClick={cancelarCuenta}
-                    >
-                      <Ban size={14} /> Confirmar cancelación
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button style={{ ...styles.inlineLink, color: "var(--c-c1442d-t)" }} onClick={() => setConfirmCancelarCuenta(true)}>Cancelar esta cuenta sin cobrar</button>
-              )}
-            </div>
-          )}
+          <CancelarCuentaCaja visible={esAdmin && total > 0} total={total} confirmando={confirmCancelarCuenta} onConfirmando={setConfirmCancelarCuenta} motivo={motivoCancelacion} onMotivo={setMotivoCancelacion} onCancelar={cancelarCuenta} />
           </div>
         </div>
       )}
