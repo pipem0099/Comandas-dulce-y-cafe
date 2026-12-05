@@ -93,3 +93,40 @@ Algunos errores no deben mostrarse ni frenar el trabajo, pero tampoco tragarse e
 - Análisis → Resumen: sin ventas en el período dice «Todavía no hay ventas hoy / en los últimos 7 días / este mes» (o «aparecerán aquí apenas se cobre la primera cuenta»), y no pide anotar personas cuando todavía no hay cuentas.
 - Análisis → Productos: distingue «hay ventas, pero sin costo cargado» (lleva a Costos) de «no hay ventas en los últimos N días».
 - Propinas: tras repartir, el aviso trae el monto y un botón «Ver el reparto hecho» que lleva a la lista de repartos del período.
+
+## Reportes en cuatro bloques y detalle sin salir (v23.28)
+- `ReportesExtra.jsx` ordena el cuerpo del reporte en bloques con título propio (`Grupo`): «¿Vamos mejor o peor?», «¿Cuándo se vende?» (hora, día, día de la semana), «¿Qué se vende?» (Top 5, categorías, se piden juntos) y «¿Quién vende?» (meseros). Cada bloque tiene secciones plegables (`SeccionR`) con una línea de resumen. `Reportes.jsx` le pasa por props la gráfica, el Top 5 y los meseros (`grafico`, `top5`, `meseros`).
+- Tocar una categoría o un producto abre `DetalleVentaHoja` (cálculo en `detalleVenta`, `analiticaReportes.js`) encima de la pantalla; ir a Menú y precios es un botón dentro de la hoja. Igual que el detalle de un día.
+- `FilaDato` acepta `varias` para que el nombre baje de línea en vez de cortarse con «…» (se usa en «se piden juntos» y categorías).
+- Propinas → Fechas propias: Desde y Hasta van en dos columnas con su etiqueta; el título usa fechas cortas.
+- Peek del calendario: `.peek` y `.peek-tarjeta` tienen `user-select: none` (al dejar presionado no se selecciona texto).
+- Cobro (`CuentaMesa.jsx`): la línea del descuento dice solo «Descuento 10% −$900». Motivo y quién lo aplicó siguen guardados y salen en los reportes. «Quitar» está dentro de «Propina y descuento», en una fila como la de «Cambiar propina».
+
+## Detalle del día compartido
+`src/componentes/DetalleDiaCuerpo.jsx` es el cuerpo del detalle de un día (cobrado por método, cuentas cobradas con filtro de descuentos, pagos divididos, comprobante, factura y productos vendidos). Lo usan `Historial.jsx` (en pantalla, con `soloDescuentoInicial` para la llegada desde la alerta de descuentos) y `DetalleDiaHoja.jsx` (hoja de Análisis). Cada uno pone su propio encabezado. Cambiar el detalle de un día se hace en un solo lugar. Prueba: `tools/humo/analisis.humo.jsx`.
+
+## Cálculos del reporte en un solo módulo
+Los cálculos de «Reportes» ya no viven dentro de la pantalla: `src/analiticaReportes.js` tiene `limitesDeRango`, `ventasPorHora`, `ventasPorProducto`, `productosTop`, `ventasPorMesero` y `totalesDelRango`, junto a los que ya había (`porDia`, `porCategoria`, `detalleVenta`, `comparativaPeriodo`…). `Reportes.jsx` solo los llama y dibuja. Están probados en `tools/probar-analitica.mjs` (`npm run analitica:probar`, parte de la verificación de Netlify).
+Pendiente a propósito: existen dos «comparar» (`analitica.js` para alertas, con mínimo de cuentas y banda; `analiticaReportes.js` para el reporte, que siempre da el porcentaje). Tienen reglas distintas, no se unen sin decidir cuál manda.
+
+## CuentaMesa partido (parte 1)
+`CuentaMesa.jsx` pasó de 878 a ~790 líneas. Cuatro bloques que solo dibujan viven en `src/pantallas/cuenta/`: `RondasCuenta` (pedidos por ronda), `PagosRegistrados`, `HojaSaldoPendiente` (campos del cliente; el estado y el guardado siguen en `CuentaMesa`) y `CancelarCuentaCaja` (motivo y confirmación). El estado del cobro (método, propina, descuento, partes) sigue junto porque todo se toca entre sí; separarlo es el siguiente paso y conviene hacerlo con un hook (`useCobro`) en una ronda aparte, porque ahí está el riesgo de cobrar mal. Cubierto por `tools/humo/cuenta.humo.jsx` y la revisión de variables sin definir.
+
+## Mesero partido (parte 1)
+`Mesero.jsx` pasó de 1082 a ~980 líneas. La pantalla de mesas se dibuja ahora con piezas de `src/pantallas/mesero/`: `GrillaMesas` (cuadrícula y mesas juntas), `ParaServirAhora`, `ExternosLista` (para llevar y domicilios), `SelectorPisos` y `HojaLiberarMesa`. Solo dibujan; el estado y las acciones (servir, liberar, abrir mesa) siguen en `MeseroView`. Lo que falta es la vista de una mesa abierta (`if (selectedMesa)`, ~400 líneas), que comparte mucho estado con el pedido. Prueba: `tools/humo/mesero.humo.jsx`.
+
+## Estilos a clases (parte 1: Reportes)
+Los estilos fijos de Reportes pasaron de `style={{…}}` a clases en `src/index.css` (sección «Reportes»): `rep-grupo*`, `rep-nota`, `rep-semana*` (lo que va por día de la semana) y `rep-sin-costo*` (el aviso de que faltan costos). Lo que depende de un dato (el ancho de una barra, un color según el nivel) sigue en línea. Regla para seguir: lo fijo va a una clase con las variables del tema; lo que cambia con los datos queda en `style`. Las pestañas de período se generan de una lista (`RANGOS`). `ReportesExtra.jsx` quedó con 1 estilo en línea (el ancho de la barra) y `Reportes.jsx` con 13. Quedan por mover: `Analisis.jsx` (101), `Mesero.jsx`, `CuentaMesa.jsx` y el resto.
+
+## Estilos a clases (parte 2: Análisis)
+En `Analisis.jsx` las cuatro piezas que se repetían (`caja`, `titulo`, `nota`, `boton`) pasaron a clases de `index.css`: `an-caja`, `an-titulo`, `an-nota` (con `suave` y `rojo`) y `an-boton`. 35 usos dejaron de repetir el estilo; lo que cambia por caso (un margen, un color según el dato) sigue en `style`. `caja` y `titulo` quedan como constantes solo porque `<Plegable>` las recibe como estilo. Comprobado con capturas de las 5 pestañas, antes y después: idénticas pixel por pixel.
+
+## Estilos a clases (parte 3: Mesero)
+En `Mesero.jsx` y `mesero/*` los estilos fijos pasaron a clases `ms-*` de `index.css` (títulos de hoja, buscador con lupa, lista de «cambiar por otro», colores de estado «en cocina / para servir / todo servido», filas y columnas con separación). `Mesero.jsx` bajó de 59 a 40 estilos en línea; los que quedan dependen de un dato (activo/inactivo, colores por estado) o mezclan un token de `estilos.js`. Las pruebas de `mesero.humo.jsx` comprueban con el estilo calculado que el título y la cabecera de «Para servir» conservan tamaño, peso y disposición.
+
+## Estilos a clases (parte 4: Cuenta y cobro)
+En `CuentaMesa.jsx` y `cuenta/*` las piezas fijas pasaron a clases `cu-*` de `index.css` (filas de botones con separación, saldo grande, valores junto a un botón, notas del descuento). `CuentaMesa.jsx` bajó de 54 a 35 estilos en línea. No se tocó ningún estilo que dependa del estado del cobro (método elegido, botón habilitado, pestaña activa): esos siguen en línea a propósito. Ya con esto, lo que queda en `style` son casi solo valores que cambian con los datos.
+
+## Usuarios fantasma y avisos del mesero
+**Usuarios que no aparecían en Equipo.** `superposicion.js` (la capa que muestra lo pendiente sin internet) identificaba cada registro por `id`; los perfiles se identifican por `uid`. Con un solo perfil no se notaba, pero al agregar a alguien todos caían en la misma llave («undefined») y la lista quedaba con una sola persona: el nuevo existía en la base (podía entrar) pero no se veía. Ahora `llaveDe()` usa `id` y, si no hay, `uid`. Prueba en `tools/probar-sinconexion.mjs` (41/41, parte de la verificación de Netlify).
+**Avisos del mesero.** El mesero ya sonaba, pero solo por las cuentas que él mismo había abierto, y no había dónde ver ni cambiar el sonido. Ahora hay un botón «Avisos» junto al título de Mesas (`mesero/HojaAvisosMesero.jsx`): sonido activado/silenciado, tono y de qué mesas avisar («Todas las mesas», por defecto, o «Solo mis mesas»). Esa misma opción decide qué muestra «Para servir ahora». Se guarda por dispositivo (`avisos.js`: `leerAvisosMesero`). La hoja de sonido es compartida con Cocina (`componentes/HojaSonido.jsx`).
