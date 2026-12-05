@@ -77,6 +77,22 @@ export function porCategoria(pagadas, orders, menu) {
   return Object.values(mapa).sort((a, b) => b.total - a.total);
 }
 
+/** Detalle de UNA categoría (`{ cat }`) o UN producto (`{ nombre }`) en las cuentas dadas: cuánto se vendió, qué parte de las ventas es,
+ *  en cuántas cuentas apareció y, para una categoría, qué productos la forman. Solo lee: no toca nada. */
+export function detalleVenta(pagadas, orders, menu, filtro) {
+  const catDe = {}; (menu || []).forEach((m) => { catDe[m.name] = m.cat || "Sin categoría"; });
+  const f = filtro || {};
+  const prods = {}, cuentas = new Set(); let total = 0, general = 0, qty = 0;
+  (pagadas || []).forEach((c) => cuentaOrders(orders, c.id).filter((o) => o.estado !== "cancelado").forEach((o) => (o.items || []).forEach((it) => {
+    const monto = it.qty * it.price; general += monto;
+    const coincide = f.cat !== undefined ? (catDe[it.name] || "Sin categoría") === f.cat : it.name === f.nombre;
+    if (!coincide) return;
+    const r = (prods[it.name] = prods[it.name] || { name: it.name, qty: 0, total: 0 });
+    r.qty += it.qty; r.total += monto; qty += it.qty; total += monto; cuentas.add(c.id);
+  })));
+  return { qty, total, pct: general > 0 ? (total / general) * 100 : 0, cuentas: cuentas.size, productos: Object.values(prods).sort((a, b) => b.total - a.total) };
+}
+
 /** Ventas por día del calendario (para tocar un día y abrirlo en Historial). */
 export function porDia(pagadas, orders) {
   const mapa = {};
@@ -92,4 +108,55 @@ export function comparativaPeriodo(rango, cuentas, orders, ahora = Date.now()) {
   const r = rangosVsAnterior(rango, ahora); if (!r) return null;
   const ent = (lim) => (cuentas || []).filter((c) => c.estado === "pagada" && c.pagadaTs >= lim[0] && c.pagadaTs < lim[1]);
   return { etiquetaB: r.etiquetaB, ...comparar(resumen(ent(r.A), orders), resumen(ent(r.B), orders)) };
+}
+
+/* ---- Cálculos del reporte (antes escritos dentro de la pantalla Reportes) ---- */
+
+/** Límites [desde, hasta) de cada período del reporte: hoy · últimos 7 días · últimos 30 días · este mes · mes pasado (calendario). */
+export function limitesDeRango(rango, ahora = Date.now()) {
+  const d = new Date(ahora);
+  if (rango === "hoy") { d.setHours(0, 0, 0, 0); return [d.getTime(), Infinity]; }
+  if (rango === "semana") { d.setDate(d.getDate() - 7); return [d.getTime(), Infinity]; }
+  if (rango === "mesActual") return [new Date(d.getFullYear(), d.getMonth(), 1).getTime(), Infinity];
+  if (rango === "mesPasado") return [new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime(), new Date(d.getFullYear(), d.getMonth(), 1).getTime()];
+  d.setDate(d.getDate() - 30); return [d.getTime(), Infinity];
+}
+
+/** Lo vendido por hora del día (0–23): `{ [hora]: total }`. */
+export function ventasPorHora(pagadas, orders) {
+  const porHora = {};
+  pagadas.forEach((c) => { const h = new Date(c.pagadaTs).getHours(); porHora[h] = (porHora[h] || 0) + cuentaGranTotal(orders, c); });
+  return porHora;
+}
+
+/** Lo vendido por producto: `{ mapa: { nombre: { qty, subtotal } }, venta }` (sin pedidos cancelados). */
+export function ventasPorProducto(pagadas, orders) {
+  const mapa = {}; let venta = 0;
+  pagadas.forEach((c) => cuentaOrders(orders, c.id).filter((o) => o.estado !== "cancelado").forEach((o) => o.items.forEach((it) => {
+    if (!mapa[it.name]) mapa[it.name] = { qty: 0, subtotal: 0 };
+    mapa[it.name].qty += it.qty; mapa[it.name].subtotal += it.qty * it.price; venta += it.qty * it.price;
+  })));
+  return { mapa, venta };
+}
+
+/** Los `n` productos más pedidos, como pares [nombre, { qty, subtotal }]. */
+export const productosTop = (mapa, n = 5) => Object.entries(mapa).sort((a, b) => b[1].qty - a[1].qty).slice(0, n);
+
+/** Lo vendido por mesero, de mayor a menor: pares [nombre, { cuentas, total, propinas }]. */
+export function ventasPorMesero(pagadas, orders) {
+  const m = {};
+  pagadas.forEach((c) => {
+    const nombre = c.mesero || "Sin asignar";
+    if (!m[nombre]) m[nombre] = { cuentas: 0, total: 0, propinas: 0 };
+    m[nombre].cuentas += 1; m[nombre].total += cuentaGranTotal(orders, c); m[nombre].propinas += (c.propina && c.propina.monto) || 0;
+  });
+  return Object.entries(m).sort((a, b) => b[1].total - a[1].total);
+}
+
+/** Totales del período: lo cobrado (con propina), propinas, descuentos y el consumo bruto (antes de descuentos y sin propina). */
+export function totalesDelRango(pagadas, orders) {
+  const total = pagadas.reduce((s, c) => s + cuentaGranTotal(orders, c), 0);
+  const propinas = pagadas.reduce((s, c) => s + ((c.propina && c.propina.monto) || 0), 0);
+  const descuentos = pagadas.reduce((s, c) => s + ((c.descuento && c.descuento.monto) || 0), 0);
+  return { total, propinas, descuentos, bruto: total + descuentos - propinas };
 }

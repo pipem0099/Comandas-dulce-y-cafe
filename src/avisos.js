@@ -43,6 +43,19 @@ export function guardarSonido(parte) {
   try { localStorage.setItem(CLAVE_SONIDO, JSON.stringify(nuevo)); } catch (e) {}
   return nuevo;
 }
+// Qué ve y qué le avisa al mesero: «todas» (por defecto) = todo lo que cocina deje listo, sea de quien sea la mesa; «mias» = solo lo de las cuentas que él abrió (y lo que hay que entregar en su piso).
+const CLAVE_AVISOS_MESERO = "comandas_avisos_mesero";
+export function leerAvisosMesero() {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_AVISOS_MESERO) || "{}");
+    return { alcance: v.alcance === "mias" ? "mias" : "todas" };
+  } catch (e) { return { alcance: "todas" }; }
+}
+export function guardarAvisosMesero(parte) {
+  const nuevo = { ...leerAvisosMesero(), ...parte };
+  try { localStorage.setItem(CLAVE_AVISOS_MESERO, JSON.stringify(nuevo)); } catch (e) { /* sin almacenamiento: la opción vale solo mientras la app esté abierta */ }
+  return nuevo;
+}
 const SECUENCIAS = {
   campana: { tipo: "sine", notas: [[880, 0], [1180, 0.16]], dur: 0.22, vol: 0.25 },
   suave: { tipo: "sine", notas: [[523.25, 0], [659.25, 0.13], [783.99, 0.26]], dur: 0.32, vol: 0.2 },

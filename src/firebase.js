@@ -6,7 +6,7 @@ import { almacenIndexedDB } from "./sinConexion/almacen.js";
 import { crearBandeja } from "./sinConexion/bandeja.js";
 import { crearEspejo } from "./sinConexion/espejo.js";
 import { fallo } from "./fallos.js";
-import { aplicarPendientes } from "./sinConexion/superposicion.js";
+import { aplicarPendientes, llaveDe } from "./sinConexion/superposicion.js";
 import { fusionar } from "./sinConexion/fusion.js";
 import { crearClienteFacturacion, ErrorReintentable } from "./facturacion/cliente.js";
 
@@ -197,7 +197,7 @@ function suscribirLista({ coleccion, clave, consulta, alError, alLlegar, callbac
   function emitir() {
     if (ultimo === null) return;
     const visible = aplicarPendientes(bandeja.pendientes(), coleccion, ultimo);
-    sub.visible = new Map(visible.filter(Boolean).map((r) => [String(r.id), r]));
+    sub.visible = new Map(visible.filter(Boolean).map((r) => [llaveDe(r), r]));
     callback(visible);
   }
   suscripciones.add(sub);

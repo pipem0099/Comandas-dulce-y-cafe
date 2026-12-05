@@ -176,8 +176,8 @@ html[data-teclado] button:focus-visible, html[data-teclado] [role="button"]:focu
   transition: transform .62s var(--resorte-suave);
 }
 /* Vista previa de un día del calendario (mantener presionado / doble clic): tarjeta centrada sobre fondo oscurecido y desenfocado */
-.peek { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(0, 0, 0, .4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: fadeIn .2s ease-out both; }
-.peek-tarjeta { position: relative; width: 100%; max-width: 360px; max-height: min(78dvh, 560px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 18px; border-radius: 24px; background: var(--sheet); color: var(--c-242019-t); font-family: var(--font-body); box-shadow: var(--shadow-float); outline: none; animation: peekIn .28s cubic-bezier(.2, .9, .3, 1.15) both; }
+.peek { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(0, 0, 0, .4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: fadeIn .2s ease-out both; }
+.peek-tarjeta { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; position: relative; width: 100%; max-width: 360px; max-height: min(78dvh, 560px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 18px; border-radius: 24px; background: var(--sheet); color: var(--c-242019-t); font-family: var(--font-body); box-shadow: var(--shadow-float); outline: none; animation: peekIn .28s cubic-bezier(.2, .9, .3, 1.15) both; }
 @keyframes peekIn { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
 .hoja-v2-agarre { flex-shrink: 0; display: flex; justify-content: center; padding: 9px 0 3px; touch-action: none; cursor: grab; }
 .hoja-v2-agarre span { width: 38px; height: 5px; border-radius: 3px; background: var(--c-c7bfa0-o); opacity: .9; }
@@ -542,3 +542,86 @@ html[data-scrolled] [data-barra-superior] { box-shadow: 0 1px 0 var(--chrome-lin
   .pedido-rejilla > * { grid-column: 1 / -1; }
   .pedido-rejilla > .fila-prod { grid-column: auto; min-width: 0; }
 }
+
+/* ---- Reportes: estilos que antes iban escritos dentro de las pantallas ---- */
+.rep-grupo { margin-top: 30px; }
+.rep-grupo-titulo { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--c-242019-t); letter-spacing: .01em; }
+.rep-grupo-ayuda { font-size: 13px; color: var(--c-8a8272-t); line-height: 1.4; margin-top: 2px; }
+.rep-nota { font-size: 12.5px; color: var(--c-5c5648-t); line-height: 1.45; margin: 2px 0 8px; }
+.rep-semana { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; max-width: 640px; }
+.rep-semana-fila { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 10px; font-size: 13.5px; }
+.rep-semana-dia { font-weight: 500; color: var(--c-242019-t); }
+.rep-semana-dia.mejor { font-weight: 700; }
+.rep-semana-pista { height: 10px; border-radius: 6px; background: var(--c-ede7d8-o); overflow: hidden; }
+.rep-semana-barra { display: block; height: 100%; background: var(--accent); opacity: .55; border-radius: 6px; }
+.rep-semana-barra.mejor { opacity: 1; }
+.rep-semana-valor { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; min-width: 96px; color: var(--c-242019-t); }
+.rep-semana-valor.vacio { color: var(--c-8a8272-t); }
+.rep-sin-costo { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 14px; background: var(--c-fffdf8-b); border: 1px solid var(--c-e4dfce-o); border-radius: 16px; }
+.rep-sin-costo-texto { flex: 1; font-size: 13px; line-height: 1.45; color: var(--c-5c5648-t); }
+.rep-sin-costo-btn { flex-shrink: 0; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--c-d9cfae-o); background: var(--c-ede7d8-b); color: var(--c-242019-t); font-size: 13px; font-weight: 600; cursor: pointer; }
+
+/* ---- Análisis y control: las piezas que se repiten en toda la pantalla ---- */
+.an-caja { background: var(--c-fffdf8-b); border: 1px solid var(--c-e4dfce-o); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.an-titulo { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: 1.2px; color: #9BA4B0; font-weight: 700; margin: 16px 0 8px; text-transform: uppercase; }
+.an-nota { font-size: 12.5px; color: var(--c-5c5648-t); line-height: 1.5; }
+.an-nota.suave { color: var(--c-8a8272-t); }
+.an-nota.rojo { color: var(--c-c1442d-t); }
+.an-boton { padding: 9px 14px; border-radius: 12px; border: 1px solid var(--c-e4dfce-o); background: var(--c-ede7d8-b); color: var(--c-242019-t); font-size: 13px; font-weight: 700; cursor: pointer; }
+
+/* ---- Mesero: piezas fijas que antes iban escritas dentro de la pantalla ---- */
+.ms-hoja-titulo { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--c-242019-t); }
+.ms-hoja-titulo.grande { font-size: 22px; }
+.ms-hoja-sub { font-size: 13px; color: var(--c-5c5648-t); }
+.ms-hoja-sub.detalle { font-size: 13.5px; line-height: 1.5; }
+.ms-buscar { position: relative; }
+.ms-buscar-icono { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--c-8a8272-t); pointer-events: none; }
+.ms-lista-cambio { display: flex; flex-direction: column; gap: 4px; max-height: 46dvh; overflow-y: auto; }
+.ms-lista-vacia { font-size: 13px; color: var(--c-8a8272-t); padding: 10px; }
+.ms-espacio34 { width: 34px; }
+.ms-pisos-destino { display: flex; gap: 8px; flex-wrap: wrap; }
+.ms-est { font-weight: 700; }
+.ms-est-cocina { color: var(--c-c1442d-t); }
+.ms-est-listo { color: var(--c-2f6690-t); }
+.ms-est-ok, .ms-ok { color: var(--c-5b7553-t); }
+.ms-fila-centro { display: flex; justify-content: center; padding: 6px 0 14px; }
+.ms-fila-gap8 { display: flex; gap: 8px; }
+.ms-col-gap4 { display: flex; flex-direction: column; gap: 4px; }
+.ms-servir-cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ms-servir-acciones { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+/* ---- Cuenta y cobro: piezas fijas (las que cambian con el estado siguen en línea) ---- */
+.cu-fila8 { display: flex; gap: 8px; }
+.cu-fila6 { display: flex; gap: 6px; }
+.cu-fila8.envuelve, .cu-fila6.envuelve { flex-wrap: wrap; }
+.cu-col6 { display: flex; flex-direction: column; gap: 6px; }
+.cu-flex1 { flex: 1; }
+.cu-monto-grande { font-family: var(--font-display); font-size: 22px; }
+.cu-ok { color: var(--pago-ok); }
+.cu-btn-valor { color: var(--btn2-mute); font-weight: 500; font-size: 13px; }
+.cu-btn-texto { flex: 1; text-align: left; }
+.cu-nota-descuento { font-size: 12.5px; color: var(--c-5c5648-t); margin-top: 6px; }
+.cu-pregunta { font-size: 14px; font-weight: 700; color: var(--c-242019-t); margin: 2px 0 -2px; }
+
+/* ---- Hoja de sonido (Cocina y Mesero) ---- */
+.hs-fila-activar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.hs-activar-texto { font-size: 15px; }
+.hs-tonos { border-radius: 14px; border: 1px solid var(--c-e4dfce-o); background: var(--c-fffdf8-b); overflow: hidden; transition: opacity .2s; }
+.hs-tonos.apagado { opacity: .5; }
+.hs-tono { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 10px 14px; border: none; border-bottom: 1px solid var(--c-e4dfce-o); background: transparent; color: var(--c-242019-t); text-align: left; cursor: pointer; font: inherit; }
+.hs-tono:last-child { border-bottom: none; }
+.hs-tono-textos { display: flex; flex-direction: column; gap: 1px; }
+.hs-tono-nombre { font-size: 14.5px; font-weight: 600; }
+.hs-tono-nota { font-size: 11.5px; color: var(--c-8a8272-t); }
+.hs-pie { font-size: 12px; color: var(--c-8a8272-t); }
+.hs-listo { min-height: 44px; border-radius: 12px; border: 1px solid var(--btn2-line); background: var(--btn2-bg); color: var(--btn2-fg); font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.hs-opcion-titulo { font-size: 13px; font-weight: 700; color: var(--c-242019-t); }
+.hs-opcion-ayuda { font-size: 12px; color: var(--c-8a8272-t); line-height: 1.4; }
+.hs-opciones { display: flex; flex-direction: column; gap: 6px; }
+.hs-opcion { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 52px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--c-e4dfce-o); background: var(--c-fffdf8-b); color: var(--c-242019-t); text-align: left; cursor: pointer; font: inherit; }
+.hs-opcion[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.hs-opcion-nombre { font-size: 14.5px; font-weight: 600; }
+.hs-probar { min-height: 44px; border-radius: 12px; border: 1px dashed var(--c-d9cfae-o); background: transparent; color: var(--c-242019-t); font-size: 14px; font-weight: 600; cursor: pointer; }
+
+/* ---- Botón de avisos del mesero (junto al título «Mesas») ---- */
+.ms-btn-avisos { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--btn2-line); background: var(--btn2-bg); color: var(--btn2-fg); font-size: 12.5px; font-weight: 600; cursor: pointer; }
